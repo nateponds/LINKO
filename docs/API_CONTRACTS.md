@@ -423,11 +423,21 @@ Invalid skips/backwards transitions return `400`. Buyers may cancel only their o
       "line_total": "301.00"
     }
   ],
+  "delivery_address": {
+    "label": "Main store",
+    "street_address": "123 Rizal Street",
+    "barangay": "Barangay Centro",
+    "city_municipality": "Cebu City",
+    "province": "Cebu",
+    "postal_code": "6000"
+  },
   "invoice": null
 }
 ```
 
 `total`, `unit_price_snapshot`, and `line_total` are decimal strings from PostgreSQL `NUMERIC`.
+
+Order detail and order-mutation responses include `delivery_address`, while paginated list rows remain lean. It contains the buyer business's current canonical logistics address—the address checkout makes default before order placement—or `null` when unavailable. This is not an immutable historical snapshot; changing the canonical address later changes what existing order details return.
 
 ### 2c.1 `GET /api/orders`
 

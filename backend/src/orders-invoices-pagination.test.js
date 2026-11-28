@@ -94,6 +94,14 @@ test("orders and invoices lists paginate, filter, and remain lean while details 
     const orderDetail = await request(`/api/orders/${orderId}`, { headers: { Cookie: buyerCookie } });
     assert.equal(orderDetail.status, 200);
     assert.equal(orderDetail.body.items.length, 1);
+    const { rows: [expectedAddress] } = await pool.query(
+      `SELECT a.label, a.street_address, a.barangay, a.city_municipality, a.province, a.postal_code
+         FROM businesses b
+         JOIN addresses a ON a.address_id = b.logistics_address_id
+        WHERE b.business_id = $1`,
+      [buyer.business_id],
+    );
+    assert.deepEqual(orderDetail.body.delivery_address, expectedAddress ?? null);
 
     const invoiceList = await request(`/api/invoices?status=accepted&q=INV-${unique}`, {
       headers: { Cookie: buyerCookie },
