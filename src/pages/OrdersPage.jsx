@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useRef } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import AppLayout from "../layouts/AppLayout";
 import OrderTrackingDialog from "../features/logistics/OrderTrackingDialog";
@@ -12,6 +12,7 @@ import { useListUrlState } from "../hooks/useListUrlState";
 import { peso, shortDate, statusClass } from "../lib/format";
 import { TableSkeleton } from "../components/ui/pageSkeletons";
 import ExpandableTableRow from "../components/ui/ExpandableTableRow";
+import OrderDetails from "../features/orders/OrderDetails";
 import "./OrdersPage.css";
 
 // Buyers can watch a parcel from these order states; earlier states have no
@@ -49,14 +50,6 @@ function normalizeStatus(status) {
 function statusLabel(status) {
   const normalized = normalizeStatus(status);
   return STATUS_LABELS[normalized] ?? (status || "Unknown");
-}
-
-function itemCount(order) {
-  return Number.isFinite(Number(order.item_count))
-    ? Number(order.item_count)
-    : Array.isArray(order.items)
-    ? order.items.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0)
-    : 0;
 }
 
 function useOrderPage(path) {
@@ -242,7 +235,7 @@ export default function OrdersPage() {
         <div className="page-head">
           <h1>Orders</h1>
           <SearchField
-            className="search-bar"
+            className="orders-search"
             value={searchDraft.value}
             onChange={queueSearch}
             onSubmit={submitSearch}
@@ -352,18 +345,11 @@ export default function OrdersPage() {
                               },
                             ]}
                           >
-                            <dl>
-                              <div><dt>{buying ? "Customer" : "Seller"}</dt><dd>{otherBusiness ?? "-"}</dd></div>
-                              <div><dt>Items</dt><dd>{itemCount(order)}</dd></div>
-                              <div>
-                                <dt>Invoice</dt>
-                                <dd>{order.invoice?.invoice_id ? (
-                                  <Link className="track-link" to={`/invoices?invoice=${order.invoice.invoice_id}`}>
-                                    {order.invoice.invoice_number ?? "View invoice"}
-                                  </Link>
-                                ) : "-"}</dd>
-                              </div>
-                            </dl>
+                            <OrderDetails
+                              order={order}
+                              partnerLabel={buying ? "Customer" : "Seller"}
+                              partnerName={otherBusiness}
+                            />
                           </ExpandableTableRow>
                         );
                       })}

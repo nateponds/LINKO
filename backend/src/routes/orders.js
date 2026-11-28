@@ -149,7 +149,23 @@ async function fetchOrders(whereSql, params, client = { query }) {
 
 async function fetchOneOrder(orderId, client = { query }) {
   const orders = await fetchOrders("WHERE o.order_id = $1", [orderId], client);
-  return orders[0] ?? null;
+  const order = orders[0];
+  if (!order) return null;
+
+  const { rows } = await client.query(
+    `SELECT a.label,
+            a.street_address,
+            a.barangay,
+            a.city_municipality,
+            a.province,
+            a.postal_code
+       FROM businesses b
+       JOIN addresses a ON a.address_id = b.logistics_address_id
+      WHERE b.business_id = $1`,
+    [order.buyer_business_id],
+  );
+
+  return { ...order, delivery_address: rows[0] ?? null };
 }
 
 // Orders (and their invoices) the caller may read: every order the ACTIVE
