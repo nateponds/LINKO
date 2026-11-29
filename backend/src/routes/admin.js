@@ -97,6 +97,70 @@ router.get("/operations", async (_req, res, next) => {
   }
 });
 
+// GET /api/admin/parcel-outcomes?from&to - period-scoped parcel outcome counts
+// for the admin outcomes strip (issue #79 AC-1). The parcels table has no
+// created_at, so "in period" is derived from tracking_logs scans: the cohort is
+// parcels BOOKED in the period (their earliest scan), and Returned / Delivery
+// Failed count the cohort parcels whose latest status is that outcome.
+// Omitting both params means all time (every parcel).
+router.get("/parcel-outcomes", async (req, res, next) => {
+  try {
+    const from = readSingletonQueryString(req.query.from, "from");
+    const to = readSingletonQueryString(req.query.to, "to");
+    const parseDate = (value, label) => {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) {
+        throw createHttpError(400, `${label} must be a valid ISO date`);
+      }
+      return date.toISOString();
+    };
+    const fromDate = from !== undefined ? parseDate(from, "from") : null;
+    const toDate = to !== undefined ? parseDate(to, "to") : null;
+    if (fromDate && toDate && fromDate > toDate) {
+      throw createHttpError(400, "from must not be later than to");
+    }
+
+    // One cohort feeds all three counts so the return rate (returned / total)
+    // is a true share of the same parcels: parcels BOOKED in the period
+    // (earliest scan), classified by their current (latest) status.
+    const params = [];
+    const bookedConditions = [];
+    if (fromDate) {
+      params.push(fromDate);
+      bookedConditions.push(`booked.booked_at >= $${params.length}`);
+    }
+    if (toDate) {
+      params.push(toDate);
+      bookedConditions.push(`booked.booked_at <= $${params.length}`);
+    }
+    const bookedWhere = bookedConditions.length
+      ? `WHERE ${bookedConditions.join(" AND ")}`
+      : "";
+
+    const { rows } = await query(
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE latest.status_update = 'Returned')::int AS returned,
+              COUNT(*) FILTER (WHERE latest.status_update = 'Delivery Failed')::int AS delivery_failed
+         FROM parcels p
+         LEFT JOIN (
+           SELECT parcel_id, MIN(scanned_at) AS booked_at
+             FROM tracking_logs
+            GROUP BY parcel_id
+         ) booked ON booked.parcel_id = p.parcel_id
+         ${LATEST_PARCEL_LOG_SQL}
+         ${bookedWhere}`,
+      params,
+    );
+    res.json({
+      total: rows[0].total,
+      returned: rows[0].returned,
+      deliveryFailed: rows[0].delivery_failed,
+    });
+  } catch (error) {
+    next(asClientError(error));
+  }
+});
+
 // GET /api/admin/users
 // All users with their aggregated memberships. Newest first.
 router.get("/users", async (req, res, next) => {

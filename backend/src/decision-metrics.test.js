@@ -223,6 +223,7 @@ test("logistics decision counts follow unassigned, aging, and active-load rows",
     assert.equal(typeof before.body.unassignedParcels, "number");
     assert.equal(typeof before.body.agingPendingParcels, "number");
     assert.equal(typeof before.body.courierActiveLoad, "number");
+    assert.equal(typeof before.body.stuckParcels, "number");
 
     const businesses = await pool.query(
       `SELECT business_name, business_id, logistics_address_id
@@ -270,6 +271,121 @@ test("logistics decision counts follow unassigned, aging, and active-load rows",
     assert.equal(after.body.unassignedParcels, before.body.unassignedParcels + 2);
     assert.equal(after.body.agingPendingParcels, before.body.agingPendingParcels + 1);
     assert.equal(after.body.courierActiveLoad, before.body.courierActiveLoad + 1);
+    // The 3-day-old Order Created parcel is the only stuck one: the fresh
+    // pending scan and the just-scanned Out for Delivery are too recent.
+    assert.equal(after.body.stuckParcels, before.body.stuckParcels + 1);
+  } finally {
+    if (parcelIds.length) {
+      await pool.query("DELETE FROM parcels WHERE parcel_id = ANY($1::text[])", [parcelIds]);
+    }
+    await pool.end();
+  }
+});
+
+test("admin parcel outcomes require an admin and validate the period", { skip: !hasDb }, async () => {
+  const unauthenticated = await request("/api/admin/parcel-outcomes");
+  assert.equal(unauthenticated.status, 401);
+
+  const wholesaler = await loginAs("wholesaler@linko.test");
+  const forbidden = await request("/api/admin/parcel-outcomes", {
+    headers: { Cookie: wholesaler },
+  });
+  assert.equal(forbidden.status, 403);
+
+  const cookie = await loginAs("admin@linko.test");
+  const invalid = await request("/api/admin/parcel-outcomes?from=not-a-date", {
+    headers: { Cookie: cookie },
+  });
+  assert.equal(invalid.status, 400);
+
+  const reversed = await request(
+    `/api/admin/parcel-outcomes?from=${encodeURIComponent("2026-01-10T00:00:00.000Z")}&to=${encodeURIComponent("2026-01-01T00:00:00.000Z")}`,
+    { headers: { Cookie: cookie } },
+  );
+  assert.equal(reversed.status, 400);
+
+  const outcomes = await request("/api/admin/parcel-outcomes", { headers: { Cookie: cookie } });
+  assert.equal(outcomes.status, 200);
+  assert.equal(typeof outcomes.body.total, "number");
+  assert.equal(typeof outcomes.body.returned, "number");
+  assert.equal(typeof outcomes.body.deliveryFailed, "number");
+
+  // A window with no bookings reports zeros rather than leaking all-time rows.
+  const empty = await request(
+    `/api/admin/parcel-outcomes?from=${encodeURIComponent("2000-01-01T00:00:00.000Z")}&to=${encodeURIComponent("2000-01-02T00:00:00.000Z")}`,
+    { headers: { Cookie: cookie } },
+  );
+  assert.equal(empty.status, 200);
+  assert.equal(empty.body.total, 0);
+  assert.equal(empty.body.returned, 0);
+  assert.equal(empty.body.deliveryFailed, 0);
+});
+
+test("admin parcel outcomes count one booked-in-period cohort", { skip: !hasDb }, async () => {
+  const cookie = await loginAs("admin@linko.test");
+  const { createPool } = await import("./db.js");
+  const pool = createPool();
+  const parcelIds = [];
+
+  try {
+    const businesses = await pool.query(
+      `SELECT business_name, business_id, logistics_address_id
+         FROM businesses
+        WHERE business_name = ANY($1::text[])`,
+      [["Cebu Fresh Wholesale", "Sunrise Retail Cooperative"]],
+    );
+    const byName = Object.fromEntries(businesses.rows.map((row) => [row.business_name, row]));
+    const wholesaler = byName["Cebu Fresh Wholesale"];
+    const buyer = byName["Sunrise Retail Cooperative"];
+    const tierId = (await pool.query("SELECT tier_id FROM service_tiers ORDER BY tier_id LIMIT 1")).rows[0].tier_id;
+
+    async function insertParcel(id, scans) {
+      await pool.query(
+        `INSERT INTO parcels (
+           parcel_id, sender_id, receiver_id, tier_id,
+           origin_address_id, destination_address_id, weight_kg
+         ) VALUES ($1, $2, $3, $4, $5, $6, 1.25)`,
+        [
+          id,
+          wholesaler.business_id,
+          buyer.business_id,
+          tierId,
+          wholesaler.logistics_address_id,
+          buyer.logistics_address_id,
+        ],
+      );
+      parcelIds.push(id);
+      for (const [status, scannedAt] of scans) {
+        await pool.query(
+          `INSERT INTO tracking_logs (parcel_id, status_update, scanned_at)
+           VALUES ($1, $2, $3)`,
+          [id, status, scannedAt],
+        );
+      }
+    }
+
+    // A fixed window far in the past keeps seeded and live parcels out.
+    const stamp = Date.now().toString().slice(-6);
+    // Booked before the window but returned inside it: outside the cohort, so
+    // it must not inflate the return rate.
+    await insertParcel(`LKO-ORA${stamp}`, [
+      ["Order Created", "2001-02-15T00:00:00Z"],
+      ["Returned", "2001-03-10T00:00:00Z"],
+    ]);
+    await insertParcel(`LKO-ORB${stamp}`, [
+      ["Order Created", "2001-03-05T00:00:00Z"],
+      ["Returned", "2001-03-20T00:00:00Z"],
+    ]);
+    await insertParcel(`LKO-ORC${stamp}`, [
+      ["Order Created", "2001-03-06T00:00:00Z"],
+      ["Delivery Failed", "2001-03-07T00:00:00Z"],
+    ]);
+    await insertParcel(`LKO-ORD${stamp}`, [["Order Created", "2001-03-08T00:00:00Z"]]);
+
+    const period = `from=${encodeURIComponent("2001-03-01T00:00:00.000Z")}&to=${encodeURIComponent("2001-03-31T23:59:59.000Z")}`;
+    const outcomes = await request(`/api/admin/parcel-outcomes?${period}`, { headers: { Cookie: cookie } });
+    assert.equal(outcomes.status, 200);
+    assert.deepEqual(outcomes.body, { total: 3, returned: 1, deliveryFailed: 1 });
   } finally {
     if (parcelIds.length) {
       await pool.query("DELETE FROM parcels WHERE parcel_id = ANY($1::text[])", [parcelIds]);
