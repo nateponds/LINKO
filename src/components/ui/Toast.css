@@ -2,7 +2,7 @@
   position: fixed;
   right: 24px;
   bottom: 24px;
-  z-index: 2600;
+  z-index: var(--z-toast);
   width: min(400px, calc(100% - 48px));
   pointer-events: none;
 }

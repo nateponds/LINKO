@@ -4,9 +4,8 @@ import { BadgeCheck, MapPin, Package, Search } from "lucide-react";
 import PaginationControls from "../../components/ui/PaginationControls";
 import { apiGet } from "../../lib/api";
 import { hueOf, imageForSupplier, initialOf } from "../../lib/categoryImages";
-import MarketplaceProductCard from "../products/MarketplaceProductCard";
 import { readListUrlState, updateListUrlState } from "../../lib/pagination";
-import { apiPath, normalizePage, shouldClampPage } from "../suppliers/marketplacePagination";
+import { apiPath, normalizePage, shouldClampPage } from "../../lib/marketplacePagination";
 import { normalizeSearchQuery, searchParamsWithoutQuery } from "./marketplaceSearch.js";
 
 function SupplierImage({ businessId, businessName }) {
@@ -25,7 +24,7 @@ function SupplierImage({ businessId, businessName }) {
   );
 }
 
-function MarketplaceResults() {
+function MarketplaceResults({ ProductCardComponent }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const q = normalizeSearchQuery(searchParams.get("q") ?? "");
   const category = searchParams.get("category") ?? "";
@@ -143,7 +142,7 @@ function MarketplaceResults() {
               <p className="grid-empty">No products match “{q}”{scope}.</p>
             ) : (
               <div className="home-product-grid">
-                {products.map((product) => <MarketplaceProductCard product={product} key={product.product_id} />)}
+                {products.map((product) => <ProductCardComponent product={product} key={product.product_id} />)}
               </div>
             )}
             <PaginationControls

@@ -1,11 +1,12 @@
+import { businessHasRole } from "../../auth/roleAccess";
+
 // Buyers keep a delivery book, wholesalers a pickup / warehouse book.
 // A business that carries both roles shares one book and labels each place.
 
 export function addressBookCopy(business) {
-  const roles = business?.roles ?? [];
   const type = business?.business_type;
-  const buyer = type === "buyer" || roles.includes("buyer");
-  const wholesaler = type === "wholesaler" || roles.includes("wholesaler");
+  const buyer = businessHasRole(business, "buyer");
+  const wholesaler = businessHasRole(business, "wholesaler");
   const both = type === "both" || (buyer && wholesaler);
 
   if (both) {

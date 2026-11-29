@@ -57,6 +57,33 @@
   gap: 10px;
 }
 
+.skeleton-fill {
+  flex: 1;
+}
+
+.skeleton-section-gap {
+  margin-top: 28px;
+}
+
+.skeleton-subsection-gap {
+  margin-top: 20px;
+}
+
+.skeleton-courier-card {
+  gap: 12px;
+  padding: 16px;
+}
+
+.skeleton-courier-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.skeleton-field-group {
+  gap: 6px;
+}
+
 .skeleton-stat-row {
   display: flex;
   flex-wrap: wrap;
@@ -167,6 +194,30 @@
 .skeleton-map {
   height: 280px;
   border-radius: 8px;
+}
+
+.map-picker {
+  margin: 0.5rem 0;
+}
+
+.map-picker-map {
+  height: 280px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.map-picker-note {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.map-picker-note--unavailable {
+  margin: 0.5rem 0;
+}
+
+.map-picker-note--hint {
+  margin-top: 0.2rem;
 }
 
 .skeleton-shell {

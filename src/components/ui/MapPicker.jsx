@@ -159,7 +159,7 @@ export default function MapPicker({ latitude, longitude, onChange, onStatusChang
 
   if (status === "no-token" || status === "failed") {
     return (
-      <p style={{ fontSize: "0.8rem", opacity: 0.7, margin: "0.5rem 0" }}>
+      <p className="map-picker-note map-picker-note--unavailable">
         {status === "no-token"
           ? "Map unavailable (no Mapbox token configured)"
           : "Map failed to load"}
@@ -169,15 +169,14 @@ export default function MapPicker({ latitude, longitude, onChange, onStatusChang
   }
 
   return (
-    <div style={{ margin: "0.5rem 0" }}>
+    <div className="map-picker">
       <div className={status === "loading" ? "skeleton skeleton-map" : undefined}>
         <div
           ref={containerRef}
           className="map-picker-map"
-          style={{ height: "280px", borderRadius: "8px", overflow: "hidden" }}
         />
       </div>
-      <p style={{ fontSize: "0.8rem", opacity: 0.7, margin: "0.4rem 0 0" }}>
+      <p className="map-picker-note">
         {status === "loading" ? (
           <span className="skeleton-sr">Loading map</span>
         ) : (
@@ -185,7 +184,7 @@ export default function MapPicker({ latitude, longitude, onChange, onStatusChang
         )}
       </p>
       {geocoderHint && (
-        <p style={{ fontSize: "0.8rem", opacity: 0.7, margin: "0.2rem 0 0" }}>
+        <p className="map-picker-note map-picker-note--hint">
           Matched: {geocoderHint}
         </p>
       )}

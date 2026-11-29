@@ -516,9 +516,24 @@
       border-top: 1px solid var(--border);
     }
     .status-title { font-size: 24px; }
-    .invoice-list-head { align-items: flex-start; }
-    .invoice-list-actions { width: 100%; }
-    .invoice-list-search { min-width: 0; flex: 1; }
+    .invoice-list-head {
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .invoice-list-actions {
+      width: 100%;
+      min-width: 0;
+    }
+    .invoice-list-search {
+      display: grid;
+      flex: 1;
+      width: 100%;
+      min-width: 0;
+    }
+    .invoice-list-search .list-search__input-wrap {
+      flex: 1;
+      min-width: 0;
+    }
     .invoice-items {
       overflow-x: auto;
     }
