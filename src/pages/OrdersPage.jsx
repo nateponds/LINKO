@@ -235,7 +235,7 @@ export default function OrdersPage() {
         <div className="page-head">
           <h1>Orders</h1>
           <SearchField
-            className="orders-search"
+            compact
             value={searchDraft.value}
             onChange={queueSearch}
             onSubmit={submitSearch}

@@ -11,6 +11,7 @@ function SearchField({
   disabled = false,
   className = "",
   inputRef,
+  compact = false,
 }) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
@@ -26,7 +27,7 @@ function SearchField({
   }
 
   return (
-    <form className={`list-search ${className}`.trim()} role="search" onSubmit={submit}>
+    <form className={["list-search", compact && "list-search--compact", className].filter(Boolean).join(" ")} role="search" onSubmit={submit}>
       <label htmlFor={inputId}>{label}</label>
       <div className="list-search__input-wrap">
         <input

@@ -13,9 +13,6 @@
   /* heading row is the shared .page-head from shell.css; a minimal gray
      line divides it from the product list below */
   .page-head {
-    /* bottom-align the title with the toolbar so the h1 shares the search
-       input's row instead of floating mid-height of the taller search block */
-    align-items: flex-end;
     padding-bottom: 20px;
     margin-bottom: 6px;
     border-bottom: 1px solid var(--hairline);
@@ -37,9 +34,7 @@
 
   .header-toolbar {
     display: flex;
-    /* the search keeps its label above the input, so bottom-align the 44px
-       buttons with the input row instead of centering against both rows */
-    align-items: flex-end;
+    align-items: center;
     gap: 12px;
     flex-wrap: wrap;
     margin-left: auto;
@@ -54,17 +49,6 @@
     }
   }
 
-  .header-toolbar .inventory-search {
-    flex: 1 1 280px;
-    min-width: min(220px, 100%);
-    max-width: 460px;
-  }
-
-  .inventory-search .list-search__input-wrap {
-    width: 100%;
-    min-width: 0;
-  }
-
   @media (max-width: 640px) {
     .page-head {
       align-items: stretch;
@@ -74,7 +58,7 @@
       width: 100%;
     }
 
-    .header-toolbar .inventory-search {
+    .header-toolbar .list-search--compact {
       flex-basis: 100%;
       min-width: 0;
       max-width: none;
