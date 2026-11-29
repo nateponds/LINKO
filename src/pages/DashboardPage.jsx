@@ -40,7 +40,9 @@ const EMPTY_STATS = {
   actionableOrders: { pending: 0, accepted: 0 },
 };
 
-const ALERT_STATUSES = new Set(["cancelled", "canceled", "returned", "rejected"]);
+// Order lifecycle per migrations 006/013: 'cancelled' and 'returned' are the
+// only failure states the orders.status CHECK can produce.
+const ALERT_STATUSES = new Set(["cancelled", "returned"]);
 
 function timeAgo(timestamp) {
   const seconds = Math.max(0, (Date.now() - new Date(timestamp).getTime()) / 1000);
