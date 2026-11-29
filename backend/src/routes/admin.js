@@ -99,10 +99,10 @@ router.get("/operations", async (_req, res, next) => {
 
 // GET /api/admin/parcel-outcomes?from&to - period-scoped parcel outcome counts
 // for the admin outcomes strip (issue #79 AC-1). The parcels table has no
-// created_at, so "in period" is derived from tracking_logs scans: total counts
-// parcels BOOKED in the period (their earliest scan), while Returned and
-// Delivery Failed count parcels whose LATEST scan is that outcome and falls
-// inside the period. Omitting both params means all time.
+// created_at, so "in period" is derived from tracking_logs scans: the cohort is
+// parcels BOOKED in the period (their earliest scan), and Returned / Delivery
+// Failed count the cohort parcels whose latest status is that outcome.
+// Omitting both params means all time (every parcel).
 router.get("/parcel-outcomes", async (req, res, next) => {
   try {
     const from = readSingletonQueryString(req.query.from, "from");
@@ -120,8 +120,9 @@ router.get("/parcel-outcomes", async (req, res, next) => {
       throw createHttpError(400, "from must not be later than to");
     }
 
-    // One params array is shared by every subquery; placeholders are numbered
-    // in the order the period conditions below are appended.
+    // One cohort feeds all three counts so the return rate (returned / total)
+    // is a true share of the same parcels: parcels BOOKED in the period
+    // (earliest scan), classified by their current (latest) status.
     const params = [];
     const bookedConditions = [];
     if (fromDate) {
@@ -135,38 +136,19 @@ router.get("/parcel-outcomes", async (req, res, next) => {
     const bookedWhere = bookedConditions.length
       ? `WHERE ${bookedConditions.join(" AND ")}`
       : "";
-    const latestConditions = [];
-    if (fromDate) {
-      params.push(fromDate);
-      latestConditions.push(`latest.scanned_at >= $${params.length}`);
-    }
-    if (toDate) {
-      params.push(toDate);
-      latestConditions.push(`latest.scanned_at <= $${params.length}`);
-    }
-    const latestPeriod = latestConditions.length
-      ? `AND ${latestConditions.join(" AND ")}`
-      : "";
 
     const { rows } = await query(
-      `SELECT
-        (SELECT COUNT(*)::int
-           FROM (
-             SELECT MIN(scanned_at) AS booked_at
-               FROM tracking_logs
-              GROUP BY parcel_id
-           ) booked
-           ${bookedWhere}) AS total,
-        (SELECT COUNT(*)::int
-           FROM parcels p
-           ${LATEST_PARCEL_LOG_SQL}
-          WHERE latest.status_update = 'Returned'
-            ${latestPeriod}) AS returned,
-        (SELECT COUNT(*)::int
-           FROM parcels p
-           ${LATEST_PARCEL_LOG_SQL}
-          WHERE latest.status_update = 'Delivery Failed'
-            ${latestPeriod}) AS delivery_failed`,
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE latest.status_update = 'Returned')::int AS returned,
+              COUNT(*) FILTER (WHERE latest.status_update = 'Delivery Failed')::int AS delivery_failed
+         FROM parcels p
+         LEFT JOIN (
+           SELECT parcel_id, MIN(scanned_at) AS booked_at
+             FROM tracking_logs
+            GROUP BY parcel_id
+         ) booked ON booked.parcel_id = p.parcel_id
+         ${LATEST_PARCEL_LOG_SQL}
+         ${bookedWhere}`,
       params,
     );
     res.json({

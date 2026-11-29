@@ -81,11 +81,12 @@ and returns period-scoped outcome counts for the admin outcomes strip:
 ```
 
 The `parcels` table has no `created_at`, so "in period" derives from
-`tracking_logs` scans. `total` counts parcels whose earliest scan (booking)
-falls inside the period; `returned` and `deliveryFailed` count parcels whose
-LATEST scan is that outcome with a `scanned_at` inside the period. `from` and
+`tracking_logs` scans. All three counts share one cohort: parcels whose
+earliest scan (booking) falls inside the period. `total` is the cohort size;
+`returned` and `deliveryFailed` count cohort parcels whose latest status is
+that outcome, so `returned / total` is always a share of the same parcels. `from` and
 `to` are optional ISO datetimes (each must occur once; `from` must not be
-later than `to`; invalid values return `400`). Omitting both means all time.
+later than `to`; invalid values return `400`). Omitting both means all time (every parcel).
 The return rate shown in the UI is `returned / total`, computed client-side.
 
 ### Marketplace lists
