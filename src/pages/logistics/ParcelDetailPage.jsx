@@ -146,8 +146,7 @@ export default function ParcelDetailPage() {
     ? (lastScan?.courier_name ?? `Courier #${parcel.latest_courier_id}`)
     : "No courier assigned";
 
-  // Validation runs first so the confirm dialog never appears over a form that
-  // would be rejected anyway. Only terminal statuses need confirming.
+  // Validate first so an invalid update never opens a confirmation dialog.
   function handleTrackingSubmit() {
     if (updating) return;
     if (!statusOptions.includes(selectedStatus)) {
@@ -163,6 +162,19 @@ export default function ParcelDetailPage() {
       return;
     }
     const receiver = parcel?.receiver?.business_name ?? "the receiver";
+    if (selectedStatus === "Delivered" || selectedStatus === "Returned") {
+      const returned = selectedStatus === "Returned";
+      const sender = parcel?.sender?.business_name ?? "the sender";
+      setConfirm({
+        title: returned ? "Confirm return to sender?" : "Mark as delivered?",
+        message: returned
+          ? `Confirm parcel #${parcelId} has been handed back to ${sender}? This closes the return and cannot be undone.`
+          : `Mark parcel #${parcelId} to ${receiver} as Delivered? This closes the delivery and cannot be undone.`,
+        confirmLabel: returned ? "Confirm returned" : "Mark delivered",
+        onConfirm: () => { void submitTrackingUpdate(); },
+      });
+      return;
+    }
     if (selectedStatus === "Cancelled") {
       setConfirm({
         title: "Cancel parcel?",
