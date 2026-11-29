@@ -33,18 +33,12 @@
     border-radius: 50%;
     border: 3px solid var(--color-accent);
     background: white;
-    cursor: pointer;
     flex-shrink: 0;
     overflow: hidden;
     padding: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-  }
-
-  .circle-btn:hover {
-    transform: scale(1.03);
   }
 
   .circle-btn img {
@@ -88,33 +82,6 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
-  }
-
-  .action-buttons {
-    display: flex;
-    gap: 8px;
-  }
-
-  .btn-chat {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    height: 38px;
-    padding: 0 20px;
-    border-radius: 20px;
-    border: 1px solid rgba(48, 80, 160, 0.2);
-    background: white;
-    color: var(--color-primary-dark);
-    font-weight: 600;
-    font-size: 0.85rem;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  .btn-chat:hover {
-    background: var(--color-primary-soft);
   }
 
   /* tab nav - pill toggle like the dashboard's range switcher */

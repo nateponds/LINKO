@@ -169,6 +169,10 @@ export function defaultPathForSession(payload, storedBusinessId) {
   return landingPathForUser(payload?.user, payload?.memberships, active?.roles ?? []);
 }
 
+export function businessHasRole(business, role) {
+  return business?.business_type === role || Boolean(business?.roles?.includes(role));
+}
+
 export function formatRoleLabel(role) {
   if (!role) {
     return "Member";

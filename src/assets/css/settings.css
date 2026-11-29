@@ -119,7 +119,7 @@
   margin-bottom: 2rem;
 }
 
-.settings-section-header h2 {
+.settings-section-header h1 {
   margin: 0 0 0.5rem 0;
   font-size: 1.5rem;
   color: var(--color-text);
@@ -412,7 +412,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--z-modal);
   padding: 1rem;
 }
 
@@ -635,6 +635,7 @@
    pane keeps the soft rounded look. Square corners + red accents read as
    "stop and read this" rather than as a routine dialog. */
 .confirm-dialog-backdrop {
+  z-index: var(--z-confirm);
   background: rgba(0, 0, 0, 0.35);      /* neutral, light dim - no tint, no blur */
   animation: confirmFadeIn 200ms ease-out both;
 }

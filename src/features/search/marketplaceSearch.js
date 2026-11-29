@@ -1,3 +1,6 @@
+export { marketplaceSearchPath, normalizeSearchQuery } from "../../lib/marketplaceSearch.js";
+import { normalizeSearchQuery } from "../../lib/marketplaceSearch.js";
+
 export const RECENT_SEARCH_KEY = "linko-recent-searches";
 export const RECENT_SEARCH_LIMIT = 8;
 export const SUGGESTION_GROUP_LIMIT = 4;
@@ -12,20 +15,6 @@ const SEARCH_PAGINATION_KEYS = [
   "supplier_limit",
   "supplier_q",
 ];
-
-export function normalizeSearchQuery(value) {
-  return String(value ?? "").replace(/\s+/g, " ").trim();
-}
-
-export function marketplaceSearchPath({ q = "", category = "" } = {}) {
-  const params = new URLSearchParams();
-  const query = normalizeSearchQuery(q);
-  const categoryName = String(category ?? "").trim();
-  if (query) params.set("q", query);
-  if (categoryName) params.set("category", categoryName);
-  const text = params.toString();
-  return text ? `/?${text}` : "/";
-}
 
 export function searchParamsWithoutQuery(search) {
   const params = new URLSearchParams(typeof search === "string" ? search.replace(/^\?/, "") : search);

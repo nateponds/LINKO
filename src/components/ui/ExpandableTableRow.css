@@ -16,6 +16,8 @@
   font-weight: 650;
   text-align: start;
   cursor: pointer;
+  min-width: 24px;
+  min-height: 24px;
 }
 .expandable-row-toggle svg { display: inline; vertical-align: -2px; margin-right: 6px; }
 .expandable-row-toggle[aria-expanded="true"] svg { rotate: 90deg; }

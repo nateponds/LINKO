@@ -15,7 +15,7 @@ export default function Profile() {
   return (
     <div className="settings-section">
       <div className="settings-section-header">
-        <h2>Profile</h2>
+        <h1>Profile</h1>
       </div>
 
       <div className="settings-card">

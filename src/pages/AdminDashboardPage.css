@@ -143,7 +143,9 @@
     font: inherit;
     font-weight: 600;
     cursor: pointer;
-    padding: 0;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 2px;
   }
 
   .admin-action-btn:hover:not(:disabled) {
@@ -187,6 +189,11 @@
     border-radius: 10px;
     padding: 16px;
     background: #fafbfc;
+  }
+
+  .parcel-review-card .admin-form-error {
+    display: block;
+    margin-bottom: 12px;
   }
 
   .parcel-review-card h4 {
@@ -248,7 +255,7 @@
   .admin-floating-panel-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 1000;
+    z-index: var(--z-modal);
     display: flex;
     align-items: center;
     justify-content: center;

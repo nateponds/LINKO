@@ -1,5 +1,5 @@
 import ExpandableTableRow from "../components/ui/ExpandableTableRow";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PackageSearch, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
@@ -7,11 +7,13 @@ import DecisionStrip from "../components/DecisionStrip";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
+import { useDialogFocus } from "../components/ui/useDialogFocus";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useListUrlState } from "../hooks/useListUrlState";
 import { usePaginatedResource } from "../hooks/usePaginatedResource";
 import { apiGet, apiSend } from "../lib/api";
 import { shortDate } from "../lib/format";
+import { lockBodyScroll } from "../lib/bodyScrollLock";
 import { formatRoleLabel } from "../auth/roleAccess";
 import { buildAdminListPath } from "./adminPagination";
 import { TableSkeleton } from "../components/ui/pageSkeletons";
@@ -267,7 +269,7 @@ function ParcelCancelFlow({ onClose }) {
       <div className="parcel-review-card">
         <h4>Confirm parcel details</h4>
         {isTerminal && (
-          <div className="admin-form-error" style={{ marginBottom: 12 }}>
+          <div className="admin-form-error" role="alert">
             Cannot cancel — parcel is already {currentStatus.toLowerCase()}.
           </div>
         )}
@@ -348,7 +350,23 @@ function ParcelCancelFlow({ onClose }) {
   return null;
 }
 
-function ParcelCancelPanel({ open, onClose }) {
+function ParcelCancelPanel({ open, onClose, returnFocusRef }) {
+  const dialogRef = useRef(null);
+  const closeButtonRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    return lockBodyScroll();
+  }, [open]);
+
+  useDialogFocus({
+    open,
+    dialogRef,
+    initialFocusRef: closeButtonRef,
+    returnFocusRef,
+    onEscape: onClose,
+  });
+
   if (!open) return null;
   return (
     <div className="admin-floating-panel-backdrop" onClick={onClose}>
@@ -357,6 +375,8 @@ function ParcelCancelPanel({ open, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="admin-parcel-cancel-title"
+        tabIndex={-1}
+        ref={dialogRef}
         onClick={(event) => event.stopPropagation()}
       >
         <header className="admin-floating-panel-head">
@@ -364,7 +384,7 @@ function ParcelCancelPanel({ open, onClose }) {
             <p className="admin-floating-eyebrow">Customer service</p>
             <h2 id="admin-parcel-cancel-title">Parcel lookup &amp; cancel</h2>
           </div>
-          <button type="button" className="admin-panel-close" aria-label="Close parcel lookup and cancel" onClick={onClose}>
+          <button type="button" className="admin-panel-close" aria-label="Close parcel lookup and cancel" onClick={onClose} ref={closeButtonRef}>
             <X size={18} aria-hidden="true" />
           </button>
         </header>
@@ -393,6 +413,7 @@ export default function AdminDashboardPage() {
   const [operations, setOperations] = useState(null);
   const [operationsError, setOperationsError] = useState(null);
   const [parcelCancelOpen, setParcelCancelOpen] = useState(false);
+  const parcelCancelButtonRef = useRef(null);
   const [outcomePeriod, setOutcomePeriod] = useState("all");
   const [outcomeState, setOutcomeState] = useState({ data: null, error: null, key: "all" });
   const [stuck, setStuck] = useState({ count: null, error: null, loading: true });
@@ -598,7 +619,7 @@ export default function AdminDashboardPage() {
               <h3 className="cs-tool-title">Parcel lookup &amp; cancel</h3>
               <p className="cs-tool-text">Look up a parcel, confirm the sender and receiver, then cancel it with a reason.</p>
               <div className="admin-form-actions admin-tool-actions">
-                <button type="button" className="admin-primary-btn" onClick={() => setParcelCancelOpen(true)}>
+                <button type="button" className="admin-primary-btn" ref={parcelCancelButtonRef} onClick={() => setParcelCancelOpen(true)}>
                   <PackageSearch size={16} aria-hidden="true" /> Open lookup &amp; cancel
                 </button>
               </div>
@@ -698,7 +719,7 @@ export default function AdminDashboardPage() {
           </div>
           <PaginationControls pagination={businessesPagination} onPageChange={businessesList.setPage} onLimitChange={businessesList.setLimit} disabled={businessesResource.loading} ariaLabel="Businesses pagination" />
         </section>
-        <ParcelCancelPanel open={parcelCancelOpen} onClose={() => setParcelCancelOpen(false)} />
+        <ParcelCancelPanel open={parcelCancelOpen} onClose={() => setParcelCancelOpen(false)} returnFocusRef={parcelCancelButtonRef} />
         <ConfirmDialog
           open={!!confirm}
           title={confirm?.title}

@@ -218,9 +218,9 @@ export default function DashboardPage() {
     setLowStockLoading(true);
     try {
       const data = await apiGet(
-        `/api/products?business_id=${activeBusinessId}&stock_status=low_stock&limit=8`,
+        `/api/products?business_id=${activeBusinessId}&stock_status=low_stock&limit=10`,
       );
-      setLowStockProducts(Array.isArray(data.items) ? data.items : []);
+      setLowStockProducts(Array.isArray(data.items) ? data.items.slice(0, 8) : []);
     } catch {
       setLowStockProducts([]);
     } finally {

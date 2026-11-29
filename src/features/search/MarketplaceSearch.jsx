@@ -3,7 +3,7 @@ import { Search } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { apiGet } from "../../lib/api";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
-import { apiPath, normalizePage } from "../suppliers/marketplacePagination";
+import { apiPath, normalizePage } from "../../lib/marketplacePagination";
 import {
   clearRecentSearches,
   loadRecentSearches,

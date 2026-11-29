@@ -5,6 +5,8 @@ import AppLayout from "../layouts/AppLayout";
 import OrderTrackingDialog from "../features/logistics/OrderTrackingDialog";
 import SupportModal from "../components/ui/SupportModal";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
+import Modal from "../components/ui/Modal";
+import Button from "../components/ui/Button";
 import { apiGet, apiSend } from "../lib/api";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
@@ -169,6 +171,11 @@ export default function OrdersPage() {
     });
   }
 
+  function closeShipModal() {
+    setShipOrder(null);
+    setShipError(null);
+  }
+
   async function confirmShip() {
     const weight = Number(shipWeight);
     if (!(weight > 0)) {
@@ -314,7 +321,6 @@ export default function OrdersPage() {
                         const disabled = updatingId === order.order_id;
                         const buying = activeBusinessId === order.buyer_business_id;
                         const partner = buying ? order.wholesaler_business_name : order.buyer_business_name;
-                        const otherBusiness = buying ? order.buyer_business_name : order.wholesaler_business_name;
 
                         return (
                           <ExpandableTableRow
@@ -347,8 +353,8 @@ export default function OrdersPage() {
                           >
                             <OrderDetails
                               order={order}
-                              partnerLabel={buying ? "Customer" : "Seller"}
-                              partnerName={otherBusiness}
+                              partnerLabel={buying ? "Seller" : "Customer"}
+                              partnerName={partner}
                             />
                           </ExpandableTableRow>
                         );
@@ -369,68 +375,51 @@ export default function OrdersPage() {
         </section>
 
         {/* Ship order: wholesaler records the parcel weight at handoff. */}
-        <div className={`modal-overlay${shipOrder ? " open" : ""}`}>
-          {shipOrder && (
-            <div className="modal-box">
-              <button
-                className="modal-close"
-                type="button"
-                onClick={() => {
-                  setShipOrder(null);
-                  setShipError(null);
-                }}
-              >
-                ×
-              </button>
-              <h2>Ship order #{shipOrder.order_id}</h2>
-              {shipError && <p className="form-error">{shipError}</p>}
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void confirmShip();
-                }}
-              >
-                <label>
-                  Weight (kg) *
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={shipWeight}
-                    onChange={(event) => setShipWeight(event.target.value)}
-                    placeholder="e.g. 7.5"
-                    autoFocus
-                    required
-                  />
-                </label>
-                <label>
-                  Dimensions (optional)
-                  <input
-                    type="text"
-                    value={shipDimensions}
-                    onChange={(event) => setShipDimensions(event.target.value)}
-                    placeholder="e.g. 40x30x20 cm"
-                  />
-                </label>
-                <div className="modal-actions">
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => {
-                      setShipOrder(null);
-                      setShipError(null);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn-primary">
-                    Ship order
-                  </button>
-                </div>
-              </form>
+        <Modal
+          open={!!shipOrder}
+          title={shipOrder ? `Ship order #${shipOrder.order_id}` : "Ship order"}
+          onClose={closeShipModal}
+          size="sm"
+          className="ship-order-modal"
+        >
+          {shipError && <p className="form-error" role="alert">{shipError}</p>}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void confirmShip();
+            }}
+          >
+            <label>
+              Weight (kg) *
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={shipWeight}
+                onChange={(event) => setShipWeight(event.target.value)}
+                placeholder="e.g. 7.5"
+                required
+              />
+            </label>
+            <label>
+              Dimensions (optional)
+              <input
+                type="text"
+                value={shipDimensions}
+                onChange={(event) => setShipDimensions(event.target.value)}
+                placeholder="e.g. 40x30x20 cm"
+              />
+            </label>
+            <div className="modal-actions">
+              <Button variant="secondary" onClick={closeShipModal}>
+                Cancel
+              </Button>
+              <Button type="submit">
+                Ship order
+              </Button>
             </div>
-          )}
-        </div>
+          </form>
+        </Modal>
 
         {trackingOrder && (
           <OrderTrackingDialog

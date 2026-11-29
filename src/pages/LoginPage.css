@@ -230,10 +230,64 @@
 }
 
 .auth-page .auth-parcels  {
-  display: block;
+  position: relative;
   width: 100%;
   max-width: 510px;
+  height: 280px;
   margin: 32px auto 0;
+}
+
+.auth-page .auth-parcel  {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ccd9eb;
+  border-radius: 16px;
+  color: #526b8c;
+  box-shadow: 0 18px 30px rgba(35, 61, 98, 0.1);
+}
+
+.auth-page .auth-parcel--small  {
+  top: 8px;
+  left: 22%;
+  width: 92px;
+  height: 80px;
+  background: #c4dbab;
+  color: #315336;
+  rotate: -5deg;
+}
+
+.auth-page .auth-parcel--medium  {
+  bottom: 20px;
+  left: 4%;
+  width: 190px;
+  height: 150px;
+  background: #f7fafc;
+  rotate: 4deg;
+}
+
+.auth-page .auth-parcel--large  {
+  right: 3%;
+  bottom: 8px;
+  width: 240px;
+  height: 205px;
+  background: #eaf0f8;
+  color: var(--color-primary);
+  rotate: -3deg;
+}
+
+.auth-page .auth-delivery  {
+  position: absolute;
+  top: 16px;
+  left: 2%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: var(--color-surface-white);
+  rotate: -8deg;
 }
 
 .auth-page .auth-visual-bottom  {

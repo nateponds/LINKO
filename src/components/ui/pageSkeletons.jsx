@@ -87,7 +87,7 @@ export function WholesalerRowSkeleton({
         {bars(count).map((index) => (
           <div className="skeleton-wholesaler" key={index}>
             <Skeleton width={42} height={42} radius="50%" />
-            <div className="skeleton-stack" style={{ flex: 1 }}>
+            <div className="skeleton-stack skeleton-fill">
               <Skeleton height={14} width="72%" />
               <Skeleton height={12} width="40%" />
             </div>
@@ -138,7 +138,7 @@ export function ListRowsSkeleton({ rows = 4, label = "Loading" }) {
       <ul className="skeleton-list">
         {bars(rows).map((index) => (
           <li className="skeleton-list-row" key={index}>
-            <div className="skeleton-stack" style={{ flex: 1 }}>
+            <div className="skeleton-stack skeleton-fill">
               <Skeleton height={14} width="46%" />
               <Skeleton height={12} width="68%" />
             </div>
@@ -154,7 +154,7 @@ export function DashboardSkeleton() {
   return (
     <SkeletonStatus label="Loading dashboard">
       <StatTilesSkeleton count={4} />
-      <div className="skeleton-split" style={{ marginTop: 28 }}>
+      <div className="skeleton-split skeleton-section-gap">
         <div className="skeleton-stack">
           <Skeleton height={14} width={120} />
           <Skeleton height={220} radius={12} />
@@ -164,7 +164,7 @@ export function DashboardSkeleton() {
           <ListRowsSkeleton rows={4} label="Loading activity" />
         </div>
       </div>
-      <div className="skeleton-stack" style={{ marginTop: 28 }}>
+      <div className="skeleton-stack skeleton-section-gap">
         <Skeleton height={14} width={160} />
         <TableSkeleton columns={4} rows={4} label="Loading top products" />
       </div>
@@ -183,10 +183,10 @@ export function SupplierProfileSkeleton() {
         </div>
       </div>
       <Skeleton height={180} radius={12} />
-      <div style={{ marginTop: 20 }}>
+      <div className="skeleton-subsection-gap">
         <StatTilesSkeleton count={4} />
       </div>
-      <div style={{ marginTop: 28 }}>
+      <div className="skeleton-section-gap">
         <CardGridSkeleton count={6} label="Loading products" imageHeight={160} />
       </div>
     </SkeletonStatus>
@@ -256,8 +256,8 @@ export function CourierCardsSkeleton() {
     <SkeletonStatus label="Loading assignments">
       <div className="skeleton-card-grid">
         {bars(4).map((index) => (
-          <div className="skeleton-card" key={index} style={{ padding: 16, gap: 12 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+          <div className="skeleton-card skeleton-courier-card" key={index}>
+            <div className="skeleton-courier-head">
               <Skeleton height={16} width={80} />
               <Skeleton height={22} width={90} radius={12} />
             </div>
@@ -276,7 +276,7 @@ export function FormFieldsSkeleton({ fields = 5, label = "Loading", includeMap =
     <SkeletonStatus label={label} className="skeleton-stack">
       {includeMap && <Skeleton className="skeleton-map" />}
       {bars(fields).map((index) => (
-        <div className="skeleton-stack" key={index} style={{ gap: 6 }}>
+        <div className="skeleton-stack skeleton-field-group" key={index}>
           <Skeleton height={12} width={120} />
           <Skeleton className="skeleton-field" />
         </div>

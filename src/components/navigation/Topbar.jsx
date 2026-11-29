@@ -18,14 +18,14 @@ import {
 
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/AuthProvider";
-import { useCart } from "../../features/cart/CartProvider";
+import { useCart } from "../../context/CartProvider";
 import { APP_NAV_ITEMS, formatRoleLabel, primaryRole, redirectPathForRoles, ROUTE_ACCESS } from "../../auth/roleAccess";
 import BusinessSwitcher from "./BusinessSwitcher";
-import MarketplaceSearch from "../../features/search/MarketplaceSearch.jsx";
-import { marketplaceSearchPath } from "../../features/search/marketplaceSearch";
+import { marketplaceSearchPath } from "../../lib/marketplaceSearch";
 import ConfirmDialog from "../ui/ConfirmDialog";
-import { cartLineItems, bundleSubtotal } from "../../features/cart/cart";
+import { cartLineItems, bundleSubtotal } from "../../lib/cart";
 import { peso } from "../../lib/format";
+import { apiGet, apiSend } from "../../lib/api";
 
 function getIconForType(type) {
   if (type === "warning") return TriangleAlert;
@@ -33,7 +33,7 @@ function getIconForType(type) {
   return Package;
 }
 
-function Topbar({ showSearch = false, showCategories = false, workspaceNavigation = false }) {
+function Topbar({ showSearch = false, showCategories = false, workspaceNavigation = false, SearchComponent }) {
   const [openPanel, setOpenPanel] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [notificationPage, setNotificationPage] = useState(1);
@@ -111,7 +111,6 @@ function Topbar({ showSearch = false, showCategories = false, workspaceNavigatio
     let cancelled = false;
     async function loadNotifs() {
       try {
-        const { apiGet } = await import("../../lib/api.js");
         const data = await apiGet("/api/notifications");
         if (!cancelled && Array.isArray(data)) {
           setNotifications(data);
@@ -139,7 +138,6 @@ function Topbar({ showSearch = false, showCategories = false, workspaceNavigatio
     let cancelled = false;
     async function loadCategories() {
       try {
-        const { apiGet } = await import("../../lib/api.js");
         const data = await apiGet("/api/categories");
         if (!cancelled && Array.isArray(data)) {
           setCategories(data);
@@ -164,7 +162,6 @@ function Topbar({ showSearch = false, showCategories = false, workspaceNavigatio
 
   async function markAsRead(id) {
     try {
-      const { apiSend } = await import("../../lib/api.js");
       await apiSend(`/api/notifications/${id}/read`, { method: "PATCH" });
       setNotifications((prev) => prev.filter((n) => n.notification_id !== id));
     } catch (err) {
@@ -175,7 +172,6 @@ function Topbar({ showSearch = false, showCategories = false, workspaceNavigatio
   async function clearAllNotifications(event) {
     event.stopPropagation();
     try {
-      const { apiSend } = await import("../../lib/api.js");
       await apiSend(`/api/notifications/read-all`, { method: "PATCH" });
       setNotifications([]);
       setNotificationPage(1);
@@ -253,8 +249,8 @@ function Topbar({ showSearch = false, showCategories = false, workspaceNavigatio
             )}
           </div>
         )}
-        {showSearch && (
-          <MarketplaceSearch
+        {showSearch && SearchComponent && (
+          <SearchComponent
             key={searchParams.get("q") ?? ""}
             categories={categories}
           />
@@ -314,6 +310,7 @@ function Topbar({ showSearch = false, showCategories = false, workspaceNavigatio
                       onMouseEnter={() => setIsMailHovered(true)}
                       onMouseLeave={() => setIsMailHovered(false)}
                       title="Mark as Read All"
+                      aria-label="Mark all notifications as read"
                     >
                       {isMailHovered ? <MailOpen size={16} className="notif-mail-open" /> : <Mail size={16} />}
                     </button>
@@ -354,6 +351,7 @@ function Topbar({ showSearch = false, showCategories = false, workspaceNavigatio
                             type="button"
                             className="icon-action notif-icon-action notif-icon-action--compact"
                             disabled={currentNotifPage === 1}
+                            aria-label="Previous notifications"
                             onClick={() => setNotificationPage(currentNotifPage - 1)}
                           >
                             <ChevronLeft size={16} />
@@ -365,6 +363,7 @@ function Topbar({ showSearch = false, showCategories = false, workspaceNavigatio
                             type="button"
                             className="icon-action notif-icon-action notif-icon-action--compact"
                             disabled={currentNotifPage === Math.ceil(notifications.length / NOTIFICATIONS_PER_PAGE)}
+                            aria-label="Next notifications"
                             onClick={() => setNotificationPage(currentNotifPage + 1)}
                           >
                             <ChevronRight size={16} />
@@ -401,6 +400,7 @@ function Topbar({ showSearch = false, showCategories = false, workspaceNavigatio
             <button
               className="icon-action"
               title="Profile"
+              aria-label="Profile"
               aria-expanded={openPanel === "profile"}
               onClick={(event) => togglePanel(event, "profile")}
             >

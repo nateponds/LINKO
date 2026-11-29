@@ -54,6 +54,10 @@
   }
 
   .track-link {
+    display: inline-flex;
+    align-items: center;
+    min-width: 24px;
+    min-height: 24px;
     color: var(--color-primary);
     font-weight: 600;
     text-decoration: none;
@@ -76,6 +80,8 @@
     cursor: pointer;
     font: inherit;
     font-weight: 700;
+    min-width: 24px;
+    min-height: 24px;
     text-decoration: underline;
   }
 
@@ -1006,6 +1012,7 @@
 
   .parcel-shipment summary {
     width: fit-content;
+    min-height: 24px;
     color: var(--color-primary);
     cursor: pointer;
   }

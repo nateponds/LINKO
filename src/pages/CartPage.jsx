@@ -6,7 +6,7 @@ import ConfirmDialog from "../components/ui/ConfirmDialog";
 import { useAuth } from "../auth/AuthProvider";
 import { apiGet, apiSend } from "../lib/api";
 import { peso } from "../lib/format";
-import { useCart } from "../features/cart/CartProvider";
+import { useCart } from "../context/CartProvider";
 import { addressBookCopy, formatAddress } from "../features/settings/addressCopy";
 import {
   bundleDeliveryFee,
@@ -16,7 +16,7 @@ import {
   orderItemsForGroup,
   supplierGroups,
   tierBaseFee,
-} from "../features/cart/cart";
+} from "../lib/cart";
 import "./CartPage.css";
 
 export default function CartPage() {

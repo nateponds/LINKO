@@ -4,6 +4,7 @@ import { ArrowRight, BadgeCheck } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
 import MarketplaceResults from "../features/search/MarketplaceResults";
+import MarketplaceSearch from "../features/search/MarketplaceSearch.jsx";
 import SupplierGrid from "../features/suppliers/SupplierGrid";
 import MarketplaceProductCard from "../features/products/MarketplaceProductCard";
 import { apiGet } from "../lib/api";
@@ -89,7 +90,7 @@ function SupplierDiscoveryPage() {
     .slice(0, 4);
 
   return (
-    <AppLayout showSubNav showSearch showCategories>
+    <AppLayout showSubNav showSearch showCategories SearchComponent={MarketplaceSearch}>
       <div className="discovery-page">
         {!isFiltered && (
           <>
@@ -168,7 +169,7 @@ function SupplierDiscoveryPage() {
             </div>
           </>
         )}
-        {query ? <MarketplaceResults /> : <SupplierGrid />}
+        {query ? <MarketplaceResults ProductCardComponent={MarketplaceProductCard} /> : <SupplierGrid />}
       </div>
     </AppLayout>
   );

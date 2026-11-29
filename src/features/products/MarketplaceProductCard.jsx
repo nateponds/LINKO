@@ -2,8 +2,8 @@ import { ShoppingCart } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthProvider";
 import { ROUTE_ACCESS } from "../../auth/roleAccess";
-import { useCart } from "../cart/CartProvider";
-import { isUnavailable } from "../cart/cart";
+import { useCart } from "../../context/CartProvider";
+import { isUnavailable } from "../../lib/cart";
 import ProductCard from "./ProductCard";
 
 // Marketplace flavour of ProductCard: card tap and "View product" both go to the
