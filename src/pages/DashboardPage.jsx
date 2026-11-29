@@ -5,6 +5,8 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -28,6 +30,7 @@ const EMPTY_STATS = {
   lowStock: 0,
   products: 0,
   sales: [],
+  revenueTrend: [],
   topProducts: [],
   recentActivity: [],
   actionableOrders: { pending: 0, accepted: 0 },
@@ -78,6 +81,21 @@ function SalesTooltip({ active, payload, label }) {
         <span className="chart-tooltip-swatch" />
         {payload[0].value} order{payload[0].value === 1 ? "" : "s"}
       </span>
+      <span className="chart-tooltip-sub">By order placement date</span>
+    </div>
+  );
+}
+
+function RevenueTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="chart-tooltip">
+      <span className="chart-tooltip-label">{label}</span>
+      <span className="chart-tooltip-value">
+        <span className="chart-tooltip-swatch revenue" />
+        {peso(payload[0].value)} net revenue
+      </span>
+      <span className="chart-tooltip-sub">By invoice issue date · Returned excluded</span>
     </div>
   );
 }
@@ -201,12 +219,21 @@ export default function DashboardPage() {
             <>
               <div className="snapshot-grid">
                 <dl className="snapshot-metrics">
-                  <div><dt>Invoiced revenue</dt><dd>{peso(stats.revenue)}</dd></div>
-                  <div><dt>Orders placed</dt><dd>{stats.orders.toLocaleString("en-PH")}</dd></div>
+                  <div>
+                    <dt>Invoiced revenue<small>By invoice issue date · Returned excluded</small></dt>
+                    <dd>{peso(stats.revenue)}</dd>
+                  </div>
+                  <div>
+                    <dt>Orders placed<small>By order placement date</small></dt>
+                    <dd>{stats.orders.toLocaleString("en-PH")}</dd>
+                  </div>
                 </dl>
                 <section className="panel snapshot-chart">
                   <div className="panel-head">
-                    <h3>Order volume</h3>
+                    <div>
+                      <h3>Order volume</h3>
+                      <span className="panel-sub">By order placement date · {range === "today" ? "Hourly" : "Daily"}</span>
+                    </div>
                   </div>
                   {stats.sales.some(({ value }) => value > 0) ? (
                     <div className="chart-wrap">
@@ -225,6 +252,27 @@ export default function DashboardPage() {
                   )}
                 </section>
 
+                <section className="panel snapshot-chart snapshot-revenue">
+                  <div className="panel-head">
+                    <div>
+                      <h3>Revenue trend</h3>
+                      <span className="panel-sub">By invoice issue date · {range === "today" ? "Hourly" : "Daily"} · Returned excluded</span>
+                    </div>
+                    <strong>{peso(stats.revenue)}</strong>
+                  </div>
+                  <div className="chart-wrap">
+                    <ResponsiveContainer width="100%" height={310}>
+                      <LineChart data={stats.revenueTrend} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+                        <CartesianGrid vertical={false} stroke="var(--dashboard-line)" />
+                        <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-muted)" }} minTickGap={28} dy={6} />
+                        <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-muted)" }} width={54} tickFormatter={(value) => `₱${value.toLocaleString("en-PH")}`} />
+                        <Tooltip content={<RevenueTooltip />} cursor={{ stroke: "var(--color-border)" }} />
+                        <Line type="monotone" dataKey="value" stroke="var(--color-success)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </section>
+
                 <aside className="panel snapshot-inventory">
                   <h3>Inventory now</h3>
                   <dl>
@@ -237,7 +285,12 @@ export default function DashboardPage() {
                 </aside>
                 <div className="snapshot-bottom">
                 <section className="panel">
-                  <div className="panel-head"><h3>Top products by units sold</h3></div>
+                  <div className="panel-head">
+                    <div>
+                      <h3>Top products by units sold</h3>
+                      <span className="panel-sub">Accepted, preparing, shipped or delivered orders. Pending, cancelled and returned orders are excluded.</span>
+                    </div>
+                  </div>
                   {stats.topProducts.length === 0 ? (
                     <p className="panel-empty">No product sales to rank in this period.</p>
                   ) : (
