@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, MoreVertical } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { apiGet } from "../../lib/api";
-import { marketplaceSearchPath } from "../../features/search/marketplaceSearch";
+import { marketplaceSearchPath } from "../../lib/marketplaceSearch";
 import { iconForCategory } from "../../lib/categoryIcons";
 
 function SubNav() {

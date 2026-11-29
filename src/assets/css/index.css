@@ -36,7 +36,8 @@
   --z-header: 1000;
   --z-dropdown: 1200;
   --z-modal: 2000;
-  --z-toast: 2600;
+  --z-confirm: 2600;
+  --z-toast: 3000;
   --z-critical: 3000;
   --layout-max-width: 1360px;
   --layout-gutter: clamp(16px, 3vw, 40px);

@@ -145,6 +145,10 @@ export function defaultPathForSession(payload, storedBusinessId) {
   return redirectPathForRoles(active?.roles ?? [], isPlatformAdmin(payload?.user));
 }
 
+export function businessHasRole(business, role) {
+  return business?.business_type === role || Boolean(business?.roles?.includes(role));
+}
+
 export function formatRoleLabel(role) {
   if (!role) {
     return "Member";

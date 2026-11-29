@@ -76,7 +76,7 @@ function focusInside(entry, preferred = entry.initialFocusRef.current) {
 }
 
 /** Keep focus in an open dialog and return it to a visible opener on close. */
-export function useDialogFocus({ open, dialogRef, initialFocusRef, onEscape }) {
+export function useDialogFocus({ open, dialogRef, initialFocusRef, returnFocusRef, onEscape }) {
   const onEscapeRef = useRef(onEscape);
   useEffect(() => {
     onEscapeRef.current = onEscape;
@@ -85,7 +85,7 @@ export function useDialogFocus({ open, dialogRef, initialFocusRef, onEscape }) {
   useEffect(() => {
     if (!open || !dialogRef.current) return undefined;
 
-    const activeElement = document.activeElement;
+    const activeElement = returnFocusRef?.current ?? document.activeElement;
     const entry = {
       dialogRef,
       initialFocusRef,
@@ -151,5 +151,5 @@ export function useDialogFocus({ open, dialogRef, initialFocusRef, onEscape }) {
         entry.opener.focus({ preventScroll: true });
       }
     };
-  }, [open, dialogRef, initialFocusRef]);
+  }, [open, dialogRef, initialFocusRef, returnFocusRef]);
 }

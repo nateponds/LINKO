@@ -2,8 +2,8 @@
    from shell.css. Scoped under .orders-page. */
 .orders-page {
   & {
-    --hairline: rgba(48, 80, 160, 0.14);
-    --control-border: #dbe2ee;
+    --hairline: var(--color-hairline);
+    --control-border: var(--color-border);
   }
 
   padding: var(--layout-page-start) var(--layout-gutter) var(--layout-page-end);
@@ -35,10 +35,12 @@
   }
 
   .status-tabs button {
+    min-width: 24px;
+    min-height: 24px;
     padding: 7px 12px;
     border: 1px solid transparent;
-    border-radius: 6px;
-    background: #f5f7fa;
+    border-radius: var(--radius-sm);
+    background: var(--color-card);
     color: var(--color-muted);
     font-weight: 600;
     cursor: pointer;
@@ -46,8 +48,8 @@
 
   .status-tabs button:hover,
   .status-tabs button[aria-pressed="true"] {
-    border-color: #ccd9ee;
-    background: #edf2fc;
+    border-color: var(--color-border);
+    background: var(--color-primary-soft);
     color: var(--color-primary-dark);
   }
   /* table - flat on the page, no card, no shadow */
@@ -56,7 +58,11 @@
   }
 
   .clear-list-filters {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
     margin: 12px auto 0;
     border: 0;
     background: none;
@@ -83,15 +89,15 @@
   }
 
   .data-table tbody tr:hover {
-    background: #f6f8fc;
+    background: var(--color-card);
   }
 
   /* status update dropdown */
   .status-select {
     padding: 7px 10px;
     border: 1px solid var(--control-border);
-    border-radius: 8px;
-    background: white;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-white);
     font-family: inherit;
     font-size: 0.82rem;
     font-weight: 600;
@@ -133,16 +139,17 @@
 
   .action-button {
     border: 1px solid var(--color-primary);
-    background: #fff;
+    background: var(--color-surface-white);
     color: var(--color-primary);
     cursor: pointer;
     padding: 6px 12px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     font-size: 0.82rem;
     font-weight: 600;
     transition: all 0.15s ease;
     text-decoration: none;
     min-width: 103px;
+    min-height: 24px;
     display: inline-flex;
     justify-content: center;
     align-items: center;
@@ -150,14 +157,14 @@
 
   .action-button:hover:not(:disabled) {
     background: var(--color-primary);
-    color: #fff;
+    color: var(--color-surface-white);
     text-decoration: none;
   }
 
   .action-button:disabled {
-    color: #a0aec0;
-    border-color: #cbd5e1;
-    background: #f8fafc;
+    color: var(--color-muted);
+    border-color: var(--color-border);
+    background: var(--color-card);
     cursor: not-allowed;
     text-decoration: none;
   }
@@ -173,122 +180,67 @@
 
 }
 
-/* Ship + track modals. Overlay/box live outside .orders-page so the fixed
-   overlay is not clipped; mirrors the InventoryPage modal styling. */
-.modal-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(23, 33, 61, 0.45);
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-}
+/* Ship dialog content uses the canonical Modal shell for focus, Escape,
+   scroll locking, and overlay layering. */
+.orders-page .ship-order-modal {
+  .ui-modal__close {
+    min-width: 24px;
+    min-height: 24px;
+  }
 
-.modal-overlay.open {
-  display: flex;
-}
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
 
-.modal-overlay .modal-box {
-  background: #fff;
-  border-radius: 14px;
-  box-shadow: 0 16px 48px rgba(23, 33, 61, 0.2);
-  padding: 28px 30px;
-  width: 100%;
-  max-width: 460px;
-  position: relative;
-  max-height: 90vh;
-  overflow-y: auto;
-}
+  form label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
 
-.modal-overlay .modal-close {
-  position: absolute;
-  top: 14px;
-  right: 16px;
-  border: none;
-  background: none;
-  font-size: 1.4rem;
-  line-height: 1;
-  cursor: pointer;
-  color: var(--color-muted);
-}
+  form input {
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    outline: none;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 400;
+  }
 
-.modal-overlay .modal-box h2 {
-  margin: 0 0 18px;
-  color: var(--color-primary-dark);
-  font-size: 1.15rem;
-}
+  form input:focus-visible {
+    border-color: var(--color-primary);
+    outline: 3px solid var(--color-accent);
+    outline-offset: 1px;
+  }
 
-.modal-overlay form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 6px;
+  }
 
-.modal-overlay form label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--color-text);
-}
+  .modal-actions button {
+    min-width: 24px;
+    min-height: 24px;
+  }
 
-.modal-overlay form input {
-  font-family: inherit;
-  font-size: 0.95rem;
-  font-weight: 400;
-  padding: 10px 12px;
-  border: 1px solid #cbd5e6;
-  border-radius: 8px;
-  outline: none;
-}
-
-.modal-overlay form input:focus {
-  border-color: var(--color-primary);
-}
-
-.modal-overlay .modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 6px;
-}
-
-.modal-overlay .btn-primary {
-  background: var(--color-primary);
-  color: #fff;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.modal-overlay .btn-secondary {
-  background: #fff;
-  color: var(--color-text);
-  border: 1px solid #cbd5e6;
-  padding: 10px 20px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.modal-overlay .form-error {
-  background: #fdeaea;
-  color: #c0392b;
-  padding: 10px 14px;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  margin: 0 0 12px;
-}
-
-.modal-overlay .form-note {
-  color: var(--color-muted);
-  font-size: 0.9rem;
-  margin: 0;
+  .form-error {
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
 }
 
 .orders-page {
@@ -335,8 +287,17 @@
     width: 10rem;
   }
 
+  .data-table .expandable-row-toggle {
+    min-width: 24px;
+    min-height: 24px;
+  }
+
   .order-details summary {
+    display: inline-flex;
+    align-items: center;
     width: fit-content;
+    min-width: 24px;
+    min-height: 24px;
     color: var(--color-primary);
     cursor: pointer;
   }
@@ -351,5 +312,24 @@
 
   .orders-table-wrap {
     min-width: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .orders-page {
+    .status-tabs button,
+    .clear-list-filters,
+    .order-actions .action-button,
+    .data-table .expandable-row-toggle,
+    .order-details summary {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    .ship-order-modal .ui-modal__close,
+    .ship-order-modal .modal-actions button {
+      min-width: 44px;
+      min-height: 44px;
+    }
   }
 }

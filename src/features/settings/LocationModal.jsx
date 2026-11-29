@@ -5,6 +5,7 @@ import MapPicker from "../../components/ui/MapPicker";
 import { addressBookCopy } from "./addressCopy";
 import { X, AlertTriangle } from "lucide-react";
 import { lockBodyScroll } from "../../lib/bodyScrollLock";
+import { useDialogFocus } from "../../components/ui/useDialogFocus";
 
 const TEXT_FIELDS = [
   { key: "label", label: "Label" },
@@ -39,18 +40,11 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
   const [confirmClose, setConfirmClose] = useState(false);
 
   const modalRef = useRef(null);
-  const previousFocus = useRef(null);
+  const closeButtonRef = useRef(null);
 
   useEffect(() => {
-    if (open) {
-      previousFocus.current = document.activeElement;
-      return lockBodyScroll();
-    } else {
-      if (previousFocus.current) {
-        previousFocus.current.focus();
-      }
-    }
-    return undefined;
+    if (!open) return undefined;
+    return lockBodyScroll();
   }, [open]);
 
   const dirty = !formsEqual(form, savedForm);
@@ -63,16 +57,12 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
     }
   }, [dirty, onClose]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") {
-        requestClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, requestClose]);
+  useDialogFocus({
+    open,
+    dialogRef: modalRef,
+    initialFocusRef: closeButtonRef,
+    onEscape: requestClose,
+  });
 
   const update = (key) => (e) => {
     setForm((current) => ({ ...current, [key]: e.target.value }));
@@ -132,6 +122,7 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
         role="dialog" 
         aria-modal="true" 
         aria-labelledby="location-modal-title"
+        aria-describedby="location-modal-description"
         ref={modalRef}
         tabIndex="-1"
       >
@@ -140,11 +131,17 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
             <h2 id="location-modal-title" className="settings-modal-title">
               {isEdit ? `Edit ${copy.modalTitle}` : `Add ${copy.modalTitle}`}
             </h2>
-            <p className="settings-modal-subtitle">
+            <p id="location-modal-description" className="settings-modal-subtitle">
               {copy.modalTitle} for {activeBusiness?.business_name}
             </p>
           </div>
-          <button className="settings-modal-close" onClick={requestClose} aria-label="Close modal">
+          <button
+            type="button"
+            className="settings-modal-close"
+            ref={closeButtonRef}
+            onClick={requestClose}
+            aria-label="Close dialog"
+          >
             <X size={20} />
           </button>
         </div>
@@ -208,13 +205,13 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
                   <>
                     <div className="settings-modal-coords">
                       <div className="settings-field-group">
-                        <label>Latitude</label>
-                        <input type="number" step="any" min="-90" max="90" placeholder="Latitude"
+                        <label htmlFor="field-latitude">Latitude</label>
+                        <input id="field-latitude" type="number" step="any" min="-90" max="90" placeholder="Latitude"
                           value={form.latitude} onChange={update("latitude")} />
                       </div>
                       <div className="settings-field-group">
-                        <label>Longitude</label>
-                        <input type="number" step="any" min="-180" max="180" placeholder="Longitude"
+                        <label htmlFor="field-longitude">Longitude</label>
+                        <input id="field-longitude" type="number" step="any" min="-180" max="180" placeholder="Longitude"
                           value={form.longitude} onChange={update("longitude")} />
                       </div>
                     </div>
@@ -228,7 +225,7 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
               </div>
             </div>
 
-            {saveError && <div className="settings-modal-alert error">{saveError}</div>}
+            {saveError && <div className="settings-modal-alert error" role="alert">{saveError}</div>}
             
             <div className="settings-modal-footer">
               <div className="settings-modal-footer-start">

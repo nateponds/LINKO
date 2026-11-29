@@ -324,13 +324,13 @@ test("buyer session cannot book a parcel", { skip: !hasDb }, async () => {
 
 test("buyer session can access suppliers", { skip: !hasDb }, async () => {
   const cookie = await loginAs("buyer@linko.test");
-  const response = await request("/api/suppliers", {
+  const response = await request("/api/suppliers?q=Cebu%20Fresh%20Wholesale", {
     headers: { Cookie: cookie },
   });
 
   assert.equal(response.status, 200);
   assert.ok(Array.isArray(response.body.items));
-  // Only wholesaler/both businesses appear, each with a product_count.
+  // Filter so this record remains reachable when other tests add enough suppliers to paginate.
   const harbor = response.body.items.find((s) => s.business_name === "Cebu Fresh Wholesale");
   assert.ok(harbor, "Cebu Fresh Wholesale should be listed as a supplier");
   assert.equal(typeof harbor.product_count, "number");

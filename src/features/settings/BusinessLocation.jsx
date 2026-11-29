@@ -79,7 +79,7 @@ export default function BusinessLocation() {
   return (
     <div className="settings-section">
       <div className="settings-section-header">
-        <h2>{copy.heading}</h2>
+        <h1>{copy.heading}</h1>
         <p>{copy.intro}</p>
       </div>
 

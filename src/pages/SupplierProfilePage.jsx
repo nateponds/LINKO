@@ -23,8 +23,8 @@ import { readListUrlState, updateListUrlState } from "../lib/pagination";
 import { apiPath, normalizePage, shouldClampPage } from "../features/suppliers/marketplacePagination";
 import { useAuth } from "../auth/AuthProvider";
 import { ROUTE_ACCESS } from "../auth/roleAccess";
-import { useCart } from "../features/cart/CartProvider";
-import { clampQuantity, stockLimit } from "../features/cart/cart";
+import { useCart } from "../context/CartProvider";
+import { clampQuantity, stockLimit } from "../lib/cart";
 import "./SupplierProfilePage.css";
 
 export default function SupplierProfilePage() {
@@ -261,12 +261,12 @@ export default function SupplierProfilePage() {
       <div className={`supplier-profile-page${activeTab === "products" ? " supplier-profile-page--products" : ""}`}>
         <section className="profile-bar">
           <div className="profile-info">
-            <button className="circle-btn">
+            <div className="circle-btn">
               <img
                 src="https://images.unsplash.com/photo-1534723452862-4c874018d66d?auto=format&fit=crop&q=80&w=160"
                 alt={`${supplier?.business_name ?? "Supplier"} profile photo`}
               />
-            </button>
+            </div>
             <div className="profile-text">
               <div className="supplier-name">
                 <span>{supplier?.business_name ?? "Supplier"}</span>
@@ -282,11 +282,6 @@ export default function SupplierProfilePage() {
             </div>
           </div>
 
-          <div className="action-buttons">
-            <button className="btn-chat">
-              Chat <MessageCircle size={16} />
-            </button>
-          </div>
         </section>
 
         <div className="supplier-profile-tools">

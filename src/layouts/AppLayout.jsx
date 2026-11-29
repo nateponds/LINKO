@@ -48,6 +48,7 @@ function AppLayout({
   showSubNav = false,
   showSearch = false,
   showCategories = false,
+  SearchComponent,
 }) {
   const { hasAnyRole, activeBusiness, businesses } = useAuth();
   const { pathname } = useLocation();
@@ -88,7 +89,7 @@ function AppLayout({
             <Topbar workspaceNavigation />
           </div>
         ) : (
-          <Topbar showSearch={showSearch} showCategories={showCategories} />
+          <Topbar showSearch={showSearch} showCategories={showCategories} SearchComponent={SearchComponent} />
         )}
         <MissingLocationBanner />
         {showSubNav && <SubNav />}

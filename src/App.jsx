@@ -7,7 +7,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
-import { CartProvider } from "./features/cart/CartProvider";
+import { CartProvider } from "./context/CartProvider";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import { ROUTE_ACCESS, redirectPathForRoles } from "./auth/roleAccess";
 import SupplierDiscoveryPage from "./pages/SupplierDiscoveryPage";
