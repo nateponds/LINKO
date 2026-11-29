@@ -941,6 +941,7 @@
   /* Compact SearchField for page heads and list toolbars: one row, label kept
      for screen readers only. */
   .list-search--compact {
+    position: relative;
     flex: 1;
     grid-template-columns: minmax(0, 1fr);
     min-width: min(220px, 100%);
