@@ -49,6 +49,29 @@ const STATIC_HEX_STYLE_SYNTAX = {
     'Avoid static hex color literals in inline JSX style={{}}; use design tokens / CSS classes instead.',
 }
 
+const DEEP_SIBLING_IMPORT_SYNTAX = {
+  selector:
+    ':matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/^\\.\\.\\/(?!\\.\\.)[^/]+\\/.+/]',
+  message:
+    'Avoid deep sibling feature imports (../<other-feature>/*). Extract shared modules to src/components/ or src/lib/.',
+}
+
+const NO_INLINE_SVG_RULE = {
+  meta: {
+    schema: [],
+    messages: {
+      useLucide: 'Use lucide-react for icons. See DESIGN.md for non-icon SVG exceptions.',
+    },
+  },
+  create(context) {
+    return {
+      'JSXOpeningElement[name.name="svg"]'(node) {
+        context.report({ node, messageId: 'useLucide' })
+      },
+    }
+  },
+}
+
 export default defineConfig([
   globalIgnores([
     'dist',
@@ -140,6 +163,16 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/**/*.{js,jsx}'],
+    plugins: { linko: { rules: { 'no-inline-svg': NO_INLINE_SVG_RULE } } },
+    rules: { 'linko/no-inline-svg': 'error' },
+  },
+  {
+    // Dedicated decorative parcel illustration for auth screens.
+    files: ['src/components/ui/AuthVisualPanel.jsx'],
+    rules: { 'linko/no-inline-svg': 'off' },
+  },
+  {
     // Keep generic UI primitives decoupled from domain features and API calls.
     files: ['src/components/ui/**/*.{js,jsx}'],
     rules: {
@@ -160,22 +193,26 @@ export default defineConfig([
     },
   },
   {
-    // Warn on deep sibling feature imports across src/features/*/**.
+    // Keep import-boundary errors independent of these feature warnings.
     files: ['src/features/*/**/*.{js,jsx}'],
     rules: {
-      'no-restricted-imports': [
+      'no-restricted-syntax': [
         'warn',
-        {
-          paths: FRONTEND_RESTRICTED_IMPORT_PATHS,
-          patterns: [
-            ...FRONTEND_RESTRICTED_IMPORT_PATTERNS,
-            {
-              regex: '^\\.\\./(?!\\.\\.)[^/]+/.+',
-              message:
-                'Avoid deep sibling feature imports (../<other-feature>/*). Extract shared modules to src/components/ or src/lib/.',
-            },
-          ],
-        },
+        STATUS_CODE_SYNTAX,
+        ...INLINE_ROLE_CHECK_SYNTAX,
+        DEEP_SIBLING_IMPORT_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: ['src/features/*/**/*.jsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'warn',
+        STATUS_CODE_SYNTAX,
+        ...INLINE_ROLE_CHECK_SYNTAX,
+        DEEP_SIBLING_IMPORT_SYNTAX,
+        STATIC_HEX_STYLE_SYNTAX,
       ],
     },
   },
