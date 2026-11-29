@@ -37,6 +37,32 @@
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
+    margin-left: auto;
+  }
+
+  /* On narrow desktop windows the toolbar no longer fits beside the title;
+     refuse to shrink so it drops below the title as one clean row instead
+     of wrapping "Add product" under the search. */
+  @media (min-width: 641px) {
+    .header-toolbar {
+      flex: 0 0 auto;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .page-head {
+      align-items: stretch;
+    }
+
+    .header-toolbar {
+      width: 100%;
+    }
+
+    .header-toolbar .list-search--compact {
+      flex-basis: 100%;
+      min-width: 0;
+      max-width: none;
+    }
   }
 
   .filter-wrap {

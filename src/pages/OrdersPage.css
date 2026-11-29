@@ -15,6 +15,18 @@
     border-bottom: 1px solid var(--hairline);
   }
 
+  @media (max-width: 640px) {
+    .page-head {
+      align-items: stretch;
+    }
+
+    .page-head .list-search--compact {
+      flex-basis: 100%;
+      min-width: 0;
+      max-width: none;
+    }
+  }
+
   .status-tabs {
     display: flex;
     flex-wrap: wrap;
