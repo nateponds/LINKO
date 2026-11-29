@@ -275,43 +275,6 @@
   rotate: 180deg;
 }
 
-.dashboard-page .dashboard-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-}
-
-.dashboard-page .dashboard-table th,
-.dashboard-page .dashboard-table td {
-  padding: 9px 6px;
-  border-bottom: 1px solid var(--dashboard-line);
-  text-align: start;
-}
-
-.dashboard-page .dashboard-table thead th {
-  color: var(--color-muted);
-  font-size: 0.78rem;
-}
-
-.dashboard-page .dashboard-table tbody th {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.dashboard-page .dashboard-table small {
-  display: block;
-  margin-top: 2px;
-  color: var(--color-muted);
-  font-weight: 400;
-}
-
-.dashboard-page .dashboard-table td,
-.dashboard-page .dashboard-table thead th:not(:first-child) {
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 @media (max-width: 820px) {
   .dashboard-page .dashboard-columns {
     grid-template-columns: minmax(0, 1fr);
@@ -321,17 +284,18 @@
 
 /* Seller overview uses the shared LINKO palette and typography. */
 .dashboard-page {
+  .dashboard-heading h1 { font-size: 1.8rem; }
+  .dashboard-performance { margin-top: 18px; }
+
+  /* Balanced rhythm: KPI strip -> paired charts -> paired insights -> paired feed. */
   .snapshot-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 280px;
-    gap: 20px;
-    align-items: start;
+    gap: 16px;
   }
 
   .snapshot-metrics {
-    grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin: 0;
     padding: 0;
     border: 1px solid var(--dashboard-line);
@@ -340,11 +304,12 @@
   }
 
   .snapshot-metrics > div {
-    padding: 20px 24px;
+    padding: 16px 22px;
+    border-left: 1px solid var(--dashboard-line);
   }
 
-  .snapshot-metrics > div + div {
-    border-left: 1px solid var(--dashboard-line);
+  .snapshot-metrics > div:first-child {
+    border-left: 0;
   }
 
   .snapshot-metrics dt {
@@ -367,86 +332,90 @@
   .snapshot-metrics dd {
     margin: 8px 0 0;
     color: var(--color-primary-dark);
-    font-size: clamp(1.6rem, 3vw, 2.25rem);
+    font-size: clamp(1.4rem, 2.4vw, 1.9rem);
     font-weight: 650;
     letter-spacing: -.035em;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
 
+  .snapshot-metrics dd a {
+    color: var(--color-primary);
+    text-decoration: none;
+  }
+
+  .snapshot-metrics dd a:hover,
+  .snapshot-metrics dd a:focus-visible {
+    text-decoration: underline;
+  }
+
+  .dashboard-charts,
+  .snapshot-bottom,
+  .snapshot-lower {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .dashboard-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .snapshot-bottom,
+  .snapshot-lower { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+
   .panel {
+    display: flex;
+    flex-direction: column;
     background: white;
     padding: 22px;
   }
 
-  .snapshot-chart { min-height: 375px; }
-
-  .snapshot-inventory {
-    grid-column: 2;
-    grid-row: 2 / 4;
+  /* Row partners share one height: charts stretch and short content centers,
+     so each row of panels ends on the same line instead of ragged bottoms. */
+  .snapshot-bottom .chart-wrap {
+    flex: 1;
+    min-height: 264px;
   }
 
-  .snapshot-inventory h3 {
-    margin: 0 0 18px;
-    font-size: .95rem;
-    font-weight: 650;
+  .snapshot-bottom .dchart-figure {
+    margin-top: auto;
   }
 
-  .snapshot-inventory dl { margin: 0 0 12px; }
-  .snapshot-inventory dl > div {
+  .snapshot-bottom .dchart-legend {
+    margin-bottom: auto;
+  }
+
+  .snapshot-lower .dchart-stock {
+    flex: 1;
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 16px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--dashboard-line);
+    flex-direction: column;
+    justify-content: center;
   }
-  .snapshot-inventory dt { color: var(--color-muted); font-size: .85rem; }
-  .snapshot-inventory dd { margin: 0; font-size: 1.4rem; font-weight: 650; }
-  .snapshot-inventory > a { font-size: .85rem; color: var(--color-primary); }
-  .snapshot-inventory h3:not(:first-child) { margin-top: 32px; }
-  .snapshot-queue {
-    display: flex;
-    flex-direction: row-reverse;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    padding: 14px 0;
-    border-bottom: 1px solid var(--dashboard-line);
-    text-decoration: none;
+
+  .snapshot-lower .dashboard-disclosure {
+    margin-top: auto;
+    padding-top: 8px;
   }
-  .snapshot-queue strong { color: var(--color-primary-dark); font-size: 1.4rem; font-variant-numeric: tabular-nums; }
-  .snapshot-bottom { grid-column: 1; display: grid; gap: 20px; min-width: 0; }
-  .dashboard-table th, .dashboard-table td { padding-block: 13px; }
 }
 @media (max-width: 999px) {
   .dashboard-page {
-    .snapshot-grid { grid-template-columns: minmax(0, 1fr); }
-    .snapshot-metrics, .snapshot-bottom, .snapshot-inventory { grid-column: 1; grid-row: auto; }
+    .dashboard-charts,
+    .snapshot-bottom,
+    .snapshot-lower { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+@media (max-width: 760px) {
+  .dashboard-page {
+    .snapshot-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .snapshot-metrics > div:nth-child(odd) { border-left: 0; }
+    .snapshot-metrics > div:nth-child(n+3) { border-top: 1px solid var(--dashboard-line); }
   }
 }
 @media (max-width: 480px) {
   .dashboard-page {
-    .snapshot-metrics > div { padding: 16px 12px; }
+    .snapshot-metrics { grid-template-columns: minmax(0, 1fr); }
+    .snapshot-metrics > div { border-left: 0; padding: 16px; }
+    .snapshot-metrics > div:nth-child(n+2) { border-top: 1px solid var(--dashboard-line); }
     .snapshot-metrics dd { font-size: 1.5rem; }
     .panel { padding: 16px; }
-  }
-}
-
-
-.dashboard-page {
-  .dashboard-heading h1 { font-size: 1.8rem; }
-  .snapshot-grid { grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; }
-  .snapshot-chart { min-height: 0; }
-  .snapshot-bottom { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
-  .snapshot-inventory { grid-row: 2; }
-  .dashboard-performance { margin-top: 18px; }
-  .snapshot-metrics > div { padding: 16px 22px; }
-}
-@media (max-width: 999px) {
-  .dashboard-page {
-    .snapshot-grid, .snapshot-bottom { grid-template-columns: minmax(0, 1fr); }
-    .snapshot-inventory { grid-column: 1; grid-row: auto; }
   }
 }
 
