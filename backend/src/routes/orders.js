@@ -56,6 +56,10 @@ const ORDER_BASE_SELECT = `
          o.status,
          o.tier_id,
          (COALESCE(SUM(oi.quantity * oi.unit_price_snapshot), 0) + COALESCE(MAX(st.base_fee), 0))::text AS total,
+         COALESCE(SUM(oi.quantity * oi.unit_price_snapshot), 0)::text AS merchandise_subtotal,
+         COALESCE(MAX(st.base_fee), 0)::text AS delivery_fee,
+         MAX(st.tier_name) AS tier_name,
+         MAX(st.estimated_days) AS estimated_days,
          o.created_at,
          o.updated_at,
          i.invoice_id,
@@ -97,6 +101,10 @@ function orderFromRow(row, items) {
     order.item_count = Number(row.item_count);
   } else {
     order.items = items;
+    order.merchandise_subtotal = row.merchandise_subtotal;
+    order.delivery_fee = row.delivery_fee;
+    order.tier_name = row.tier_name ?? null;
+    order.estimated_days = row.estimated_days ?? null;
   }
   return order;
 }
@@ -152,6 +160,8 @@ async function fetchOneOrder(orderId, client = { query }) {
   const order = orders[0];
   if (!order) return null;
 
+  // ponytail: reads the buyer's live canonical logistics address to avoid a DB
+  // migration; revisit if orders gain an immutable checkout address snapshot.
   const { rows } = await client.query(
     `SELECT a.label,
             a.street_address,

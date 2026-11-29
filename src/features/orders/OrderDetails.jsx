@@ -4,42 +4,25 @@ import AlertBanner from "../../components/ui/AlertBanner";
 import Button from "../../components/ui/Button";
 import { apiGet } from "../../lib/api";
 import { peso } from "../../lib/format";
-import { buildOrderDetails, formatOrderAddress } from "./orderDetailsModel";
+import { buildOrderDetails, formatOrderAddress, getOrderItemCount } from "./orderDetailsModel";
 import "./OrderDetails.css";
 
 function useExpandedOrder(orderId) {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState({ key: null, order: null, tiers: [], error: null });
+  const [state, setState] = useState({ key: null, order: null, error: null });
   const key = `${orderId}:${attempt}`;
 
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    const { signal } = controller;
 
-    // Tier metadata is supplementary; a tier lookup failure must not hide items.
-    const tiersRequest = apiGet("/api/service-tiers", { signal }).catch((error) => {
-      if (error?.name === "AbortError") throw error;
-      return [];
-    });
-
-    Promise.all([
-      apiGet(`/api/orders/${encodeURIComponent(orderId)}`, { signal }),
-      tiersRequest,
-    ])
-      .then(([order, tiers]) => {
-        if (active) {
-          setState({
-            key,
-            order,
-            tiers: Array.isArray(tiers) ? tiers : [],
-            error: null,
-          });
-        }
+    apiGet(`/api/orders/${encodeURIComponent(orderId)}`, { signal: controller.signal })
+      .then((order) => {
+        if (active) setState({ key, order, error: null });
       })
       .catch((error) => {
         if (active && error?.name !== "AbortError") {
-          setState({ key, order: null, tiers: [], error });
+          setState({ key, order: null, error });
         }
       });
 
@@ -52,7 +35,6 @@ function useExpandedOrder(orderId) {
   const current = state.key === key;
   return {
     order: current ? state.order : null,
-    tiers: current ? state.tiers : [],
     error: current ? state.error : null,
     loading: !current,
     retry: () => setAttempt((value) => value + 1),
@@ -90,10 +72,9 @@ function OrderLineItem({ item }) {
 
 export default function OrderDetails({ order, partnerLabel, partnerName }) {
   const resource = useExpandedOrder(order.order_id);
-  const summary = buildOrderDetails(order);
-  const details = buildOrderDetails(resource.order ?? order, resource.tiers);
+  const details = buildOrderDetails(resource.order ?? order);
   const invoice = order.invoice ?? resource.order?.invoice;
-  const itemCount = summary.itemCount;
+  const itemCount = getOrderItemCount(order);
 
   return (
     <section
