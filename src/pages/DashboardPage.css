@@ -463,6 +463,23 @@
   background: var(--color-primary);
 }
 
+.chart-tooltip-swatch.revenue {
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+.chart-basis {
+  max-width: 34rem;
+  line-height: 1.4;
+}
+
+.panel-top-products .panel-sub {
+  display: block;
+  max-width: 32rem;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
 .chart-tooltip-sub {
   font-size: 0.72rem;
   color: var(--color-muted);

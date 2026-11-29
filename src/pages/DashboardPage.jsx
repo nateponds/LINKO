@@ -16,6 +16,8 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -41,6 +43,7 @@ const EMPTY_STATS = {
   lowStock: 0,
   products: 0,
   sales: [],
+  revenueTrend: [],
   topProducts: [],
   recentActivity: [],
   actionableOrders: { pending: 0, accepted: 0 },
@@ -91,6 +94,21 @@ function SalesTooltip({ active, payload, label }) {
         <span className="chart-tooltip-swatch" />
         {payload[0].value} order{payload[0].value === 1 ? "" : "s"}
       </span>
+      <span className="chart-tooltip-sub">By order placement date</span>
+    </div>
+  );
+}
+
+function RevenueTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="chart-tooltip">
+      <span className="chart-tooltip-label">{label}</span>
+      <span className="chart-tooltip-value">
+        <span className="chart-tooltip-swatch revenue" />
+        {pesoFormat(payload[0].value)} net revenue
+      </span>
+      <span className="chart-tooltip-sub">By invoice issue date · Returned excluded</span>
     </div>
   );
 }
@@ -295,7 +313,7 @@ export default function DashboardPage() {
                 <StatCard
                   label="Invoiced revenue"
                   value={pesoFormat(overview.revenue)}
-                  sub="This period"
+                  sub="By invoice issue date · Returned excluded"
                   status="revenue"
                   trend={overview.revenue > 0 ? "Up from last period" : undefined}
                   comparison={comparisons.revenue}
@@ -419,7 +437,9 @@ export default function DashboardPage() {
                       <div className="panel-head">
                         <div className="chart-head-label">
                           <h3>Order volume</h3>
-                          <span className="panel-sub">{rangeLabel}</span>
+                          <span className="panel-sub chart-basis">
+                            {rangeLabel} · By order placement date · {range === "today" ? "Hourly" : "Daily"}
+                          </span>
                         </div>
                         <div className="chart-summary">
                           <span className="chart-summary-label">Total orders</span>
@@ -446,6 +466,41 @@ export default function DashboardPage() {
                         </div>
                     </section>
 
+                    <section className="panel panel-chart">
+                      <div className="panel-head">
+                        <div className="chart-head-label">
+                          <h3>Revenue trend</h3>
+                          <span className="panel-sub chart-basis">
+                            {rangeLabel} · By invoice issue date · {range === "today" ? "Hourly" : "Daily"} · Returned excluded
+                          </span>
+                        </div>
+                        <div className="chart-summary">
+                          <span className="chart-summary-label">Net revenue</span>
+                          <span className="chart-summary-value">{pesoFormat(stats.revenue)}</span>
+                        </div>
+                      </div>
+                      <div className="panel-body">
+                        <div className="chart-wrap chart-wrap-revenue">
+                          <ResponsiveContainer width="100%" height={260}>
+                            <LineChart data={stats.revenueTrend} margin={{ top: 12, right: 24, left: 34, bottom: 28 }}>
+                              <CartesianGrid vertical={false} stroke="var(--dashboard-line)" />
+                              <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-muted)" }} minTickGap={14} dy={8} />
+                              <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-muted)" }} width={54} tickFormatter={(value) => `₱${value.toLocaleString("en-PH")}`} domain={[0, "auto"]} />
+                              <Tooltip content={<RevenueTooltip />} cursor={{ stroke: "var(--color-border)" }} />
+                              <Line
+                                type="monotone"
+                                dataKey="value"
+                                stroke="var(--color-success)"
+                                strokeWidth={2}
+                                dot={false}
+                                activeDot={{ r: 4 }}
+                                isAnimationActive={false}
+                              />
+                            </LineChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
+                    </section>
                   </div>
 
                   <div className="section-divider" />
@@ -516,7 +571,10 @@ export default function DashboardPage() {
                     </section>
                     <section className="panel panel-top-products">
                       <div className="panel-head">
-                        <h2>Top products by units sold</h2>
+                        <div>
+                          <h2>Top products by units sold</h2>
+                          <span className="panel-sub">Accepted, preparing, shipped or delivered orders. Pending, cancelled and returned orders are excluded.</span>
+                        </div>
                       </div>
                       <div className="panel-body">
                         {stats.topProducts.length === 0 ? (

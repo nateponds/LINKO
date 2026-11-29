@@ -32,13 +32,15 @@ router.get("/dashboard", requireAuth, requireAnyRole(["wholesaler"]), async (req
     const windowStart = `date_trunc('${bucket}', CURRENT_TIMESTAMP) - INTERVAL '${count - 1} ${bucket}'`;
 
     const orderScope = "o.wholesaler_business_id = $1";
+    const invoiceScope = `${orderScope}
+            AND o.status <> 'returned'
+            AND i.issued_at >= ${windowStart}`;
     const params = [businessId];
 
     const revenueQuery = `SELECT COALESCE(SUM(i.total), 0) AS val
            FROM invoices i
            JOIN orders o ON o.order_id = i.order_id
-          WHERE ${orderScope}
-            AND i.issued_at >= ${windowStart}`;
+          WHERE ${invoiceScope}`;
 
     const ordersQuery = `
       SELECT COUNT(*) AS val
@@ -69,6 +71,23 @@ router.get("/dashboard", requireAuth, requireAnyRole(["wholesaler"]), async (req
         ) counts ON counts.bucket = gs.bucket
        ORDER BY gs.bucket`;
 
+    const revenueTrendQuery = `
+      SELECT to_char(gs.bucket, '${labelFormat}') AS label,
+             COALESCE(totals.val, 0)::float8 AS value
+        FROM generate_series(
+               ${windowStart},
+               date_trunc('${bucket}', CURRENT_TIMESTAMP),
+               INTERVAL '1 ${bucket}'
+             ) AS gs(bucket)
+        LEFT JOIN (
+          SELECT date_trunc('${bucket}', i.issued_at) AS bucket, SUM(i.total) AS val
+            FROM invoices i
+            JOIN orders o ON o.order_id = i.order_id
+           WHERE ${invoiceScope}
+           GROUP BY 1
+        ) totals ON totals.bucket = gs.bucket
+       ORDER BY gs.bucket`;
+
     const topProductsQuery = `
       SELECT p.product_name AS name,
              p.sku,
@@ -78,7 +97,7 @@ router.get("/dashboard", requireAuth, requireAnyRole(["wholesaler"]), async (req
         JOIN orders o ON o.order_id = oi.order_id
         JOIN products p ON p.product_id = oi.product_id
        WHERE ${orderScope}
-         AND o.status <> 'cancelled'
+         AND o.status IN ('accepted', 'preparing', 'shipped', 'delivered')
          AND o.created_at >= ${windowStart}
        GROUP BY p.product_id, p.product_name, p.sku
        ORDER BY sold DESC
@@ -105,17 +124,27 @@ router.get("/dashboard", requireAuth, requireAnyRole(["wholesaler"]), async (req
          AND o.status = ANY($2::text[])
        GROUP BY o.status`;
 
-    const [revRes, ordRes, lowRes, prodRes, salesRes, topRes, activityRes, actionableRes] =
-      await Promise.all([
-        query(revenueQuery, params),
-        query(ordersQuery, params),
-        query(lowStockQuery, params),
-        query(productsQuery, params),
-        query(salesQuery, params),
-        query(topProductsQuery, params),
-        query(recentActivityQuery, params),
-        query(actionableOrdersQuery, [businessId, ["pending", "accepted"]]),
-      ]);
+    const [
+      revRes,
+      ordRes,
+      lowRes,
+      prodRes,
+      salesRes,
+      revenueTrendRes,
+      topRes,
+      activityRes,
+      actionableRes,
+    ] = await Promise.all([
+      query(revenueQuery, params),
+      query(ordersQuery, params),
+      query(lowStockQuery, params),
+      query(productsQuery, params),
+      query(salesQuery, params),
+      query(revenueTrendQuery, params),
+      query(topProductsQuery, params),
+      query(recentActivityQuery, params),
+      query(actionableOrdersQuery, [businessId, ["pending", "accepted"]]),
+    ]);
 
     const actionableOrders = { pending: 0, accepted: 0 };
     for (const row of actionableRes.rows) {
@@ -130,6 +159,7 @@ router.get("/dashboard", requireAuth, requireAnyRole(["wholesaler"]), async (req
       lowStock: parseInt(lowRes.rows[0].val, 10),
       products: parseInt(prodRes.rows[0].val, 10),
       sales: salesRes.rows,
+      revenueTrend: revenueTrendRes.rows,
       topProducts: topRes.rows.map((row) => ({
         ...row,
         revenue: parseFloat(row.revenue),
