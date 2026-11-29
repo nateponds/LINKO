@@ -33,7 +33,7 @@ export default function TopProductsChart({ products }) {
     <section className="panel dchart">
       <div className="panel-head">
         <div>
-          <h3>Top products by units sold</h3>
+          <h2>Top products by units sold</h2>
           <span className="panel-sub">
             Accepted, preparing, shipped or delivered orders · Pending, cancelled and returned
             excluded
@@ -50,13 +50,13 @@ export default function TopProductsChart({ products }) {
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={bars} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
-              <CartesianGrid horizontal={false} stroke="var(--dashboard-line)" />
+              <CartesianGrid horizontal={false} stroke="var(--color-chart-grid)" />
               <XAxis
                 type="number"
                 allowDecimals={false}
                 tickLine={false}
                 axisLine={false}
-                tick={{ fontSize: 12, fill: "var(--color-muted)" }}
+                tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }}
               />
               <YAxis
                 type="category"
@@ -64,7 +64,7 @@ export default function TopProductsChart({ products }) {
                 width={150}
                 tickLine={false}
                 axisLine={false}
-                tick={{ fontSize: 12, fill: "var(--color-muted)" }}
+                tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }}
               />
               <Tooltip content={<BarsTooltip />} cursor={{ fill: "var(--color-primary-soft)" }} />
               <Bar

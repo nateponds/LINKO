@@ -240,10 +240,10 @@ export default function DashboardPage() {
               </dl>
 
               <div className="dashboard-charts">
-              <section className="panel snapshot-chart">
+                <section className="panel snapshot-chart">
                   <div className="panel-head">
                     <div>
-                      <h3>Order volume</h3>
+                      <h2>Order volume</h2>
                       <span className="panel-sub">By order placement date · {range === "today" ? "Hourly" : "Daily"}</span>
                     </div>
                   </div>
@@ -257,9 +257,9 @@ export default function DashboardPage() {
                               <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0.03} />
                             </linearGradient>
                           </defs>
-                          <CartesianGrid vertical={false} stroke="var(--dashboard-line)" />
-                          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-muted)" }} minTickGap={28} dy={6} />
-                          <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-muted)" }} width={34} />
+                          <CartesianGrid vertical={false} stroke="var(--color-chart-grid)" />
+                          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }} minTickGap={28} dy={6} />
+                          <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }} width={34} />
                           <Tooltip content={<SalesTooltip />} cursor={{ stroke: "var(--color-border)" }} />
                           <Area type="monotone" dataKey="value" stroke="var(--color-primary)" strokeWidth={2.5} fill="url(#order-volume-fill)" activeDot={{ r: 4 }} isAnimationActive={false} />
                         </AreaChart>
@@ -273,7 +273,7 @@ export default function DashboardPage() {
                 <section className="panel snapshot-chart snapshot-revenue">
                   <div className="panel-head">
                     <div>
-                      <h3>Revenue trend</h3>
+                      <h2>Revenue trend</h2>
                       <span className="panel-sub">By invoice issue date · {range === "today" ? "Hourly" : "Daily"} · Returned excluded</span>
                     </div>
                     <strong>{peso(stats.revenue)}</strong>
@@ -281,9 +281,9 @@ export default function DashboardPage() {
                   <div className="chart-wrap">
                     <ResponsiveContainer width="100%" height={310}>
                       <LineChart data={stats.revenueTrend} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                        <CartesianGrid vertical={false} stroke="var(--dashboard-line)" />
-                        <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-muted)" }} minTickGap={28} dy={6} />
-                        <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-muted)" }} width={54} tickFormatter={(value) => `₱${value.toLocaleString("en-PH")}`} />
+                        <CartesianGrid vertical={false} stroke="var(--color-chart-grid)" />
+                        <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }} minTickGap={28} dy={6} />
+                        <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }} width={54} tickFormatter={(value) => `₱${value.toLocaleString("en-PH")}`} />
                         <Tooltip content={<RevenueTooltip />} cursor={{ stroke: "var(--color-border)" }} />
                         <Line type="monotone" dataKey="value" stroke="var(--color-success)" strokeWidth={2.5} strokeLinecap="round" dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--color-surface-white)" }} isAnimationActive={false} />
                       </LineChart>
@@ -302,7 +302,7 @@ export default function DashboardPage() {
                 <section className="panel dchart">
                   <div className="panel-head">
                     <div>
-                      <h3>Inventory health</h3>
+                      <h2>Inventory health</h2>
                       <span className="panel-sub">Current stock · Below 10 units counts as low</span>
                     </div>
                   </div>

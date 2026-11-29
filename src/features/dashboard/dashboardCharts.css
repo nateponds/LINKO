@@ -1,11 +1,12 @@
 /* Seller dashboard chart widgets (src/features/dashboard). Scoped .dchart- prefix. */
 .dchart {
-  /* Categorical palette derived from DESIGN.md tokens, in slice order. */
-  --chart-c1: #315bc5; /* --color-primary */
-  --chart-c2: #f2843c; /* --color-sunset */
-  --chart-c3: #7c5cbf; /* --color-plum */
-  --chart-c4: #5b9f35; /* --color-accent-dark */
-  --chart-c5: #b45309; /* --color-warning */
+  /* Categorical palette in slice order, mapped to the shared chart tokens
+     declared in src/assets/css/index.css. */
+  --chart-c1: var(--color-chart-series-1);
+  --chart-c2: var(--color-chart-series-2);
+  --chart-c3: var(--color-chart-series-3);
+  --chart-c4: var(--color-chart-series-4);
+  --chart-c5: var(--color-chart-series-5);
 }
 
 .dchart-figure {

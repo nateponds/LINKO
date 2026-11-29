@@ -56,8 +56,7 @@
   margin-bottom: 14px;
 }
 
-.dashboard-page .panel-head h2,
-.dashboard-page .panel-head h3 {
+.dashboard-page .panel-head h2 {
   margin: 0;
   font-size: 1rem;
   font-weight: 650;

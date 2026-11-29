@@ -24,7 +24,7 @@ export default function RevenueMixPanel({ products }) {
     <section className="panel dchart">
       <div className="panel-head">
         <div>
-          <h3>Revenue mix</h3>
+          <h2>Revenue mix</h2>
           <span className="panel-sub">Share of order value across top products</span>
         </div>
       </div>
@@ -50,8 +50,8 @@ export default function RevenueMixPanel({ products }) {
                   stroke="none"
                   isAnimationActive={false}
                 >
-                  {slices.map((slice) => (
-                    <Cell key={`${slice.tone}:${slice.name}`} fill={slice.fill} />
+                  {slices.map((slice, index) => (
+                    <Cell key={`${index}:${slice.tone}`} fill={slice.fill} />
                   ))}
                 </Pie>
                 <Tooltip content={<MixTooltip />} />
@@ -59,12 +59,12 @@ export default function RevenueMixPanel({ products }) {
             </ResponsiveContainer>
             <p className="dchart-center">
               <strong>{compactPeso(total)}</strong>
-              <span>invoiced</span>
+              <span>order value</span>
             </p>
           </div>
           <ul className="dchart-legend">
-            {slices.map((slice) => (
-              <li key={`${slice.tone}:${slice.name}`}>
+            {slices.map((slice, index) => (
+              <li key={`${index}:${slice.tone}`}>
                 <span className={`dchart-swatch ${slice.tone}`} aria-hidden="true" />
                 <span className="dchart-legend-name">{slice.name}</span>
                 <span className="dchart-legend-share">{sharePercent(slice.share)}</span>
