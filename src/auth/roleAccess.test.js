@@ -105,11 +105,11 @@ test("hasMarketplaceMembership detects trading roles in any business", () => {
   assert.equal(hasMarketplaceMembership(), false);
 });
 
-test("landing path precedence: platform admin wins, then marketplace, then active role", () => {
+test("landing path order: platform admin, then marketplace, then active role", () => {
   const admin = { user_id: 1, global_role: "platform_admin" };
-  // An admin with a marketplace membership still lands on /admin — the same
-  // answer LoginPage and defaultPathForSession give (admin is checked first).
-  assert.equal(landingPathForUser(admin, [{ business_id: 1, role: "buyer" }], ["buyer"]), "/admin");
+  // A platform admin never holds a business membership (enforced by
+  // migration 027), so an admin has no memberships and no active roles.
+  assert.equal(landingPathForUser(admin, [], []), "/admin");
   // Marketplace participants land on home even when their active business is
   // an operational one.
   assert.equal(
@@ -129,7 +129,7 @@ test("landing path precedence: platform admin wins, then marketplace, then activ
 test("defaultPathForSession gives admins the same landing as the logged-in branch", () => {
   const payload = {
     user: { user_id: 1, global_role: "platform_admin" },
-    memberships: [{ business_id: 1, business_name: "Buyer", business_type: "buyer", role: "buyer" }],
+    memberships: [],
   };
-  assert.equal(defaultPathForSession(payload, "1"), "/admin");
+  assert.equal(defaultPathForSession(payload, null), "/admin");
 });
