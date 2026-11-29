@@ -429,7 +429,12 @@ Invalid skips/backwards transitions return `400`. Buyers may cancel only their o
   "wholesaler_business_id": 2,
   "wholesaler_business_name": "Harbor Bulk Trading",
   "status": "pending",
+  "tier_id": 1,
   "total": "351.00",
+  "merchandise_subtotal": "301.00",
+  "delivery_fee": "50.00",
+  "tier_name": "Standard",
+  "estimated_days": 3,
   "created_at": "2026-07-05T12:00:00.000Z",
   "updated_at": "2026-07-05T12:00:00.000Z",
   "items": [
@@ -457,7 +462,7 @@ Invalid skips/backwards transitions return `400`. Buyers may cancel only their o
 
 `total`, `unit_price_snapshot`, and `line_total` are decimal strings from PostgreSQL `NUMERIC`.
 
-Order detail and order-mutation responses include `delivery_address`, while paginated list rows remain lean. It contains the buyer business's current canonical logistics address—the address checkout makes default before order placement—or `null` when unavailable. This is not an immutable historical snapshot; changing the canonical address later changes what existing order details return.
+Order detail and order-mutation responses include `merchandise_subtotal`, `delivery_fee`, `tier_name`, `estimated_days`, and `delivery_address`, while paginated list rows remain lean and omit them. `merchandise_subtotal` and `delivery_fee` are decimal strings that sum to `total`; `tier_name` and `estimated_days` come from the order's service tier (`null` when unavailable). `delivery_address` contains the buyer business's current canonical logistics address—the address checkout makes default before order placement—or `null` when unavailable. This is not an immutable historical snapshot; changing the canonical address later changes what existing order details return.
 
 ### 2c.1 `GET /api/orders`
 
