@@ -870,7 +870,7 @@
     margin: 0 0 0 auto;
   }
 
-  .search-bar {
+  .parcel-list-toolbar .list-search--compact {
     min-width: min(100%, 260px);
     max-width: 420px;
   }
