@@ -72,7 +72,7 @@ Reuse these components instead of creating duplicate primitives:
 | `Badge` | `src/components/ui/Badge.jsx` | Status pills and compact metadata labels |
 | `ConfirmDialog` | `src/components/ui/ConfirmDialog.jsx` | Destructive or high-impact confirmation dialog |
 | `PaginationControls` | `src/components/ui/PaginationControls.jsx` | Shared paginated list footer controls |
-| `SearchField` | `src/components/ui/SearchField.jsx` | Standardized search input with icon and clear affordance |
+| `SearchField` | `src/components/ui/SearchField.jsx` | Search form: stacked visible label above an input with Clear (shown when there is a value) and Search buttons; no icon. Pass `compact` for single-row page heads and toolbars (label becomes screen-reader-only; sets a default width that scoped page CSS may override). Use `className` only for outer layout/width, not container styling |
 | `ExpandableTableRow` | `src/components/ui/ExpandableTableRow.jsx` | Accessible collapsible detail rows for operational tables |
 | `Skeleton` / `pageSkeletons` | `src/components/ui/Skeleton.jsx`, `pageSkeletons.jsx` | Loading placeholders respecting reduced-motion preferences |
 | `Toast` | `src/components/ui/Toast.jsx` | Transient global notifications |

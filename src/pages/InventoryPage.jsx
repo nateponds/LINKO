@@ -409,7 +409,7 @@ export default function InventoryPage() {
           <h1>My Products</h1>
           <div className="header-toolbar">
             <SearchField
-              className="search-bar"
+              compact
               value={searchTerm}
               onChange={setSearchTerm}
               onSubmit={submitSearch}

@@ -250,7 +250,7 @@ export default function LogisticsPage() {
 
         <div className="parcel-list-toolbar">
           <SearchField
-            className="search-bar"
+            compact
             value={searchDraft.value}
             onChange={queueSearch}
             onSubmit={(next) => {
