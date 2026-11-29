@@ -28,22 +28,22 @@ Prefer the idioms established in these modules when adding new code:
 - **Push domain logic into pure modules.** Non-trivial transitions, ranking, routing, filtering, and formatting belong in pure `.js` modules decoupled from React and Express so they stay trivially unit-testable.
 - **Prevent new monoliths.** Keep new pages, components, and route modules focused (~`< 300` lines). Split cohesive sub-components or services before a module accumulates multiple responsibilities.
 - **Comments explain *why*, not *what*.** Use `// ponytail:` for deliberate, temporary trade-offs with the assumption and revisit trigger clearly stated.
+- **Justify ESLint suppressions.** Every new or modified `eslint-disable` directive must name the rule, use the smallest applicable scope, and give a brief reason after `--`. Repeated suppressions of the same rule should trigger a review of the rule or the affected primitive.
 
 ---
 
 ## 2. Frontend (React 19 + JSX)
 
 ### 2.1 API Access & Layering
-- **Route all LINKO API traffic through `src/lib/api.js`** (`apiGet` / `apiSend`) so `credentials: "same-origin"`, `X-Active-Business`, `204` handling, and `{ error: { message } }` errors stay consistent *(raw `fetch` is blocked by ESLint outside API/auth clients)*.
+- Follow `src/AGENTS.md` for the frontend API client and module boundaries. `eslint.config.js` owns the exact raw-fetch exceptions and lint severities.
 - **Respect folder boundaries:**
-  - `src/components/ui/`: generic, domain-agnostic primitives driven purely by props *(imports from `features/` and `lib/api.js` are blocked by ESLint)*.
+  - `src/components/ui/`: generic primitives. Apply the extend-or-compose rule in `DESIGN.md` when changing their interfaces.
   - `src/features/<domain>/`: domain widgets, forms, tables, and pure helpers.
   - `src/pages/<Name>Page.jsx`: thin route composition wiring `AppLayout`, hooks, and feature components.
   - `src/layouts/` & `src/components/navigation/`: shared shell chrome only.
 
 ### 2.2 RBAC Consistency
-- Keep route guards and in-page capabilities centralized in `ROUTE_ACCESS` and `ACTION_ACCESS` in `src/auth/roleAccess.js`. Never duplicate role arrays in pages or nav components.
-- `platform_admin` passes **only** where explicitly named; never assume an implicit admin bypass.
+- Follow the route and action gating rules in `src/AGENTS.md`.
 
 ### 2.3 State, Effects & Rendering Smells
 - **Reuse existing list primitives.** Paginated/searchable views should build on `useListUrlState`, `usePaginatedResource`, and `useDebouncedValue` rather than bespoke `useEffect` fetch state machines.

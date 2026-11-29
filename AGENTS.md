@@ -10,15 +10,20 @@ npm run test:backend            # backend integration & unit test suite
 npm --prefix backend run migrate # apply sequential SQL migrations to DATABASE_URL
 ```
 
+## Frontend Verification
+
+Run `npm run check` and use DOM and computed-style inspection as the default for verifying changed frontend behavior in the browser. Check the affected state and viewport using element bounds, scroll dimensions, or computed styles as appropriate.
+
+Capture screenshots only for visual, layout, or responsive changes that need evidence beyond DOM measurements. Limit captures to the affected states and viewports. If a model provider's content-safety filter rejects a page or modal screenshot, verify the layout with DOM geometry and computed styles without retrying the screenshot.
+
 ## Hard Invariants
 
 - **Database & Pool:** Express 5 + raw `pg.Pool` via `backend/src/db.js` only (never import `pg` in routes/services).
 - **Authorization (Zero RLS):** Postgres has no RLS. Every protected route must enforce `requireAuth`, `requireAnyRole` / `requireGlobalRole`, and active-business ownership via `X-Active-Business` — with **zero** implicit `platform_admin` bypass.
 - **Business Model:** One marketplace role per business (`buyer` OR `wholesaler`, never both). `MSME` is a customer segment, not a role; avoid three-entity `manufacturer -> wholesaler -> retailer` framing.
-- **Frontend API Client:** All HTTP calls go through `src/lib/api.js` (no raw `fetch()`). Thrown errors expose `error.status`, not `statusCode`.
-- **UI & Icons:** Use `DESIGN.md` tokens/primitives and `lucide-react` icons only. No static inline `style={{}}`.
+- **Frontend:** Follow `src/AGENTS.md` for API access, authorization helpers, and module boundaries, and `DESIGN.md` for UI conventions.
 - **Migrations:** Sequential `001..031+` in `backend/migrations/` are auto-applied to Supabase on push to `main` via `.github/workflows/migrate.yml`. Never edit applied migrations; keep `backend/schema.sql` in sync.
-- **Repo Hygiene:** Never commit scratch artifacts (`tmp/`, `output/`, `Claude outputs/`) and never copy markup/CSS from legacy `designs/`.
+- **Repo Hygiene:** Never commit scratch artifacts (`tmp/`, `output/`, `Claude outputs/`).
 
 ## Scoped Guides & Contracts
 
