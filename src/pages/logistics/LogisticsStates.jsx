@@ -1,3 +1,5 @@
+import Button from "../../components/ui/Button";
+
 export function LogisticsPlaceholder({ label }) {
   return (
     <div className="logistics-placeholder" role="status" aria-live="polite">
@@ -10,12 +12,12 @@ export function LogisticsPlaceholder({ label }) {
 
 export function LogisticsNotice({ message, onRetry, retryLabel = "Try again" }) {
   return (
-    <div className="page-empty">
+    <div className="page-empty logistics-notice">
       <p>{message}</p>
       {onRetry ? (
-        <button type="button" className="logistics-retry-btn" onClick={onRetry}>
+        <Button variant="primary" size="sm" onClick={onRetry}>
           {retryLabel}
-        </button>
+        </Button>
       ) : null}
     </div>
   );

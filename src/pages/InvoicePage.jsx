@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowLeftRight, FileText, RotateCcw } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
+import Button from "../components/ui/Button";
 import { invoiceTotals } from "../features/invoices/invoiceTotals";
 import { apiGet } from "../lib/api";
 import PaginationControls from "../components/ui/PaginationControls";
@@ -378,12 +379,12 @@ export default function InvoicePage() {
                 </div>
 
                 <div className="status-actions">
-                  <Link to="/orders" className="action-link">
+                  <Button variant="outline" size="sm" onClick={() => navigate("/orders")}>
                     <RotateCcw size={13} /> View orders
-                  </Link>
-                  <Link to={{ pathname: "/invoices", search: listSearch() }} className="action-link">
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => navigate({ pathname: "/invoices", search: listSearch() })}>
                     <ArrowLeftRight size={13} /> All invoices
-                  </Link>
+                  </Button>
                   <span className="delivery-query">
                     For invoice questions, use your LINKO order thread.
                   </span>

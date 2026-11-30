@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Settings } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import AppLayout from "../../layouts/AppLayout";
+import Button from "../../components/ui/Button";
 import { useAuth } from "../../auth/AuthProvider";
 import { ACTION_ACCESS } from "../../auth/roleAccess";
 import PaginationControls from "../../components/ui/PaginationControls";
@@ -226,7 +227,7 @@ export default function LogisticsPage() {
                       <p className="courier-load-state" role="status">Loading courier loads…</p>
                     ) : courierResource.error ? (
                       <p className="courier-load-state courier-load-error" role="alert">
-                        Could not load couriers. <button type="button" onClick={courierResource.reload}>Retry</button>
+                        Could not load couriers. <Button variant="outline" size="sm" onClick={courierResource.reload}>Retry</Button>
                       </p>
                     ) : courierResource.items.length === 0 ? (
                       <p className="courier-load-state">No active couriers found.</p>
@@ -272,10 +273,10 @@ export default function LogisticsPage() {
             </div>
             {decisionState.error && (
               <p className="logistics-summary-error" role="alert">
-                Could not load workload counts. <button type="button" onClick={() => {
+                Could not load workload counts. <Button variant="outline" size="sm" onClick={() => {
                   setDecisionState((previous) => ({ ...previous, error: null, loading: true }));
                   setDecisionReload((version) => version + 1);
-                }}>Retry</button>
+                }}>Retry</Button>
               </p>
             )}
           </section>

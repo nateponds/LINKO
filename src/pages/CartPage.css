@@ -137,8 +137,7 @@
     background: var(--color-primary-soft);
   }
 
-  .cart-stepper button:disabled,
-  .checkout-btn:disabled {
+  .cart-stepper button:disabled {
     cursor: not-allowed;
     opacity: 0.55;
   }
@@ -250,31 +249,7 @@
     font-size: 0.9rem;
   }
 
-  .cart-checkout-bar .checkout-btn {
-    height: auto;
-    min-height: 44px;
-    padding: 8px 12px;
-  }
-
   :is(input, select, a, button):focus {
     scroll-margin-bottom: calc(100px + var(--mobile-nav-height, 0px));
-  }
-
-  .checkout-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 42px;
-    border: none;
-    border-radius: 8px;
-    background: var(--color-primary);
-    color: #fff;
-    font-size: 0.9rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .checkout-btn:hover:not(:disabled) {
-    background: var(--color-primary-dark);
   }
 }

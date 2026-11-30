@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import AppLayout from "../../layouts/AppLayout";
+import Button from "../../components/ui/Button";
 import BranchFields from "../../features/logistics/BranchFields";
 import { EMPTY_BRANCH, branchProblems, branchPayload } from "../../features/logistics/branchForm";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -402,7 +403,7 @@ export default function LogisticsManagementPage() {
             <form className="logistics-form-card management-form" onSubmit={handleAddBranch} noValidate>
               <BranchFields form={newBranch} invalid={branchErrorScope === "create"} onChange={(patch) => setNewBranch((current) => ({ ...current, ...patch }))} />
               {branchErrorScope === "create" && branchError ? <p className="logistics-form-error" role="alert">{branchError}</p> : null}
-              <button type="submit" disabled={submittingBranch}><Plus size={16} /> {submittingBranch && !editingBranchId ? "Adding…" : "Add Branch"}</button>
+              <Button type="submit" variant="primary" size="md" disabled={submittingBranch}><Plus size={16} /> {submittingBranch && !editingBranchId ? "Adding…" : "Add Branch"}</Button>
             </form>
             <p className="management-note">Availability stops new automatic assignments only - in-flight parcels and manual assignment are unaffected.</p>
             <SearchField value={branchesSearch.value} onChange={branchesSearch.setValue} onSubmit={branchesSearch.submit} onClear={branchesSearch.clear} label="Search branches" placeholder="Name or location" />
@@ -424,7 +425,7 @@ export default function LogisticsManagementPage() {
                             {branchErrorScope === "edit" && branchError ? <p className="logistics-form-error" role="alert">{branchError}</p> : null}
                             <div className="logistics-edit-actions">
                               <button type="submit" className="logistics-save-btn" disabled={submittingBranch} aria-label="Save branch"><Check size={16} /></button>
-                              <button type="button" className="logistics-delete-btn" disabled={submittingBranch} onClick={() => { setEditingBranchId(null); setBranchErrorScope(null); setBranchError(null); }} aria-label="Cancel editing branch"><X size={16} /></button>
+                              <button type="button" className="logistics-edit-btn" disabled={submittingBranch} onClick={() => { setEditingBranchId(null); setBranchErrorScope(null); setBranchError(null); }} aria-label="Cancel editing branch"><X size={16} /></button>
                             </div>
                           </form>
                         ) : (
@@ -482,7 +483,7 @@ export default function LogisticsManagementPage() {
                             {courierErrorScope === "edit" && courierError ? <p className="logistics-form-error" role="alert">{courierError}</p> : null}
                             <div className="logistics-edit-actions">
                               <button type="submit" className="logistics-save-btn" disabled={submittingCourier} aria-label="Save courier"><Check size={16} /></button>
-                              <button type="button" className="logistics-delete-btn" disabled={submittingCourier} onClick={() => { setEditingCourierId(null); setCourierError(null); setCourierErrorScope(null); }} aria-label="Cancel editing courier"><X size={16} /></button>
+                              <button type="button" className="logistics-edit-btn" disabled={submittingCourier} onClick={() => { setEditingCourierId(null); setCourierError(null); setCourierErrorScope(null); }} aria-label="Cancel editing courier"><X size={16} /></button>
                             </div>
                           </form>
                         ) : (
@@ -529,7 +530,7 @@ export default function LogisticsManagementPage() {
                         {tierFormError ? <p className="logistics-form-error" role="alert">{tierFormError}</p> : null}
                         <div className="logistics-edit-actions">
                           <button type="submit" className="logistics-save-btn" disabled={submittingTier} aria-label="Save service tier"><Check size={16} /></button>
-                          <button type="button" className="logistics-delete-btn" disabled={submittingTier} onClick={() => { setEditingTierId(null); setTierFormError(null); }} aria-label="Cancel editing service tier"><X size={16} /></button>
+                          <button type="button" className="logistics-edit-btn" disabled={submittingTier} onClick={() => { setEditingTierId(null); setTierFormError(null); }} aria-label="Cancel editing service tier"><X size={16} /></button>
                         </div>
                       </form>
                     ) : (

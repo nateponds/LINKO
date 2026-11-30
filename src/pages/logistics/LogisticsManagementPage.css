@@ -4,7 +4,6 @@
   .management-section h2 { margin: 0 0 1rem; color: var(--color-primary-dark); }
   .management-tiers { grid-column: 1 / -1; }
   .management-form { display: grid; gap: .65rem; }
-  .management-form button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
   .management-list-wrap { min-height: 88px; }
   .management-row { align-items: flex-start; gap: .75rem; }
   .management-row small { color: var(--color-muted); }
@@ -27,7 +26,6 @@
   .logistics-placeholder-bar { height: 14px; border-radius: 7px; background: #e7edf8; }
   .logistics-placeholder-bar--short { width: 42%; }
   .logistics-placeholder-label { color: var(--color-muted); font-size: .85rem; font-weight: 600; }
-  .logistics-retry-btn { display: inline-flex; margin-top: 12px; border: 0; border-radius: 16px; background: var(--color-primary); color: white; cursor: pointer; font: inherit; font-weight: 700; padding: 8px 16px; }
   .page-empty p { margin: 0; }
   .logistics-edit-btn,
   .logistics-delete-btn {

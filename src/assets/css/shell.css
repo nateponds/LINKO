@@ -851,6 +851,10 @@
     color: var(--color-muted);
   }
 
+  .logistics-notice > .ui-btn {
+    margin-top: 12px;
+  }
+
   /* Shared list controls for paginated API envelopes. */
   .pagination-controls {
     display: flex;
@@ -1185,7 +1189,7 @@
     background: white;
   }
 
-  .logistics-form-card button[type="submit"] {
+  .logistics-form-card button[type="submit"]:not(.ui-btn) {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1203,15 +1207,15 @@
     transition: background 0.2s ease;
   }
 
-  .logistics-form-card button[type="submit"]:hover:not(:disabled) {
+  .logistics-form-card button[type="submit"]:not(.ui-btn):hover:not(:disabled) {
     background: #6cb245;
   }
 
-  .logistics-form-card button[type="submit"]:active:not(:disabled) {
+  .logistics-form-card button[type="submit"]:not(.ui-btn):active:not(:disabled) {
     background: #3e7320;
   }
 
-  .logistics-form-card button[type="submit"]:disabled {
+  .logistics-form-card button[type="submit"]:not(.ui-btn):disabled {
     opacity: 0.6;
     cursor: not-allowed;
   }
