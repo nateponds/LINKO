@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { redirectPathForRoles } from "../auth/roleAccess";
 import { apiSend } from "../lib/api";
+import AlertBanner from "../components/ui/AlertBanner";
 import AuthVisualPanel from "../components/ui/AuthVisualPanel";
 import "./LoginPage.css";
 
@@ -16,11 +17,16 @@ export default function AddBusinessPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    const name = businessName.trim();
+    if (!name) {
+      setSubmitError("Enter a business name.");
+      return;
+    }
     setSubmitError("");
     setSubmitting(true);
     try {
       const membership = await apiSend("/api/businesses", {
-        body: { business_name: businessName.trim(), business_type: businessType },
+        body: { business_name: name, business_type: businessType },
       });
       const session = await refreshAuth(membership.business_id);
       if (!session) throw new Error("Business created. Log in again to select it.");
@@ -42,7 +48,7 @@ export default function AddBusinessPage() {
           </div>
           <div className="auth-form-body">
             <h1 className="auth-heading">Add a business</h1>
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={handleSubmit} noValidate>
               <label className="auth-field">
                 <span className="auth-label">Business name</span>
                 <input type="text" required autoComplete="organization" placeholder="Business name"
@@ -55,7 +61,7 @@ export default function AddBusinessPage() {
                   <option value="wholesaler">Wholesaler</option>
                 </select>
               </label>
-              {submitError && <p className="auth-error" role="alert">{submitError}</p>}
+              {submitError && <AlertBanner variant="error">{submitError}</AlertBanner>}
               <button type="submit" className="auth-submit" disabled={submitting}>
                 {submitting ? "Adding business..." : "Add a business"}
               </button>
