@@ -5,6 +5,7 @@ import {
   createHttpError,
   readSingletonQueryString,
 } from "../lib/httpErrors.js";
+import { parseCalendarDate } from "../lib/calendarDates.js";
 import { notifyBusiness } from "../services/notify.js";
 import { hashPassword } from "../auth/passwords.js";
 import { buildPaginatedResponse, parsePaginationQuery } from "../services/pagination.js";
@@ -41,20 +42,6 @@ const PRIVILEGED_KINDS = new Set(["logistics_coordinator", "courier", "platform_
 const BUSINESS_TYPES = new Set([
   "buyer", "wholesaler", "individual", "msme", "corporation", "other", "logistics",
 ]);
-
-// Drilldown dates are calendar dates (YYYY-MM-DD), compared against the Manila
-// calendar day of businesses.created_at - the same coercion the analytics
-// endpoint uses for newInPeriod, so drilldown totals reconcile with its KPIs.
-function parseBusinessFilterDate(raw, label) {
-  if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    throw createHttpError(400, `${label} must be a date (YYYY-MM-DD)`);
-  }
-  const date = new Date(`${raw}T00:00:00Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw) {
-    throw createHttpError(400, `${label} must be a date (YYYY-MM-DD)`);
-  }
-  return raw;
-}
 
 const OPEN_ORDER_STATUSES = ["pending", "accepted", "preparing", "shipped"];
 const TERMINAL_PARCEL_STATUSES = ["Delivered", "Returned", "Cancelled"];
@@ -429,8 +416,11 @@ router.get("/businesses", async (req, res, next) => {
     }
     const from = readSingletonQueryString(req.query.from, "from");
     const to = readSingletonQueryString(req.query.to, "to");
-    const fromDate = from !== undefined ? parseBusinessFilterDate(from, "from") : null;
-    const toDate = to !== undefined ? parseBusinessFilterDate(to, "to") : null;
+    // Drilldown date bounds are calendar dates (YYYY-MM-DD), compared against
+    // the Manila calendar day of businesses.created_at — the same coercion the
+    // analytics endpoint uses for newInPeriod, so totals reconcile with KPIs.
+    const fromDate = parseCalendarDate(from, "from");
+    const toDate = parseCalendarDate(to, "to");
     if (fromDate && toDate && fromDate > toDate) {
       throw createHttpError(400, "from must not be later than to");
     }

@@ -33,9 +33,9 @@
 }
 
 .admin-analytics-period {
-  background: white;
+  background: var(--color-surface-white);
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--color-text);
   cursor: pointer;
   font: inherit;
@@ -69,9 +69,9 @@
 }
 
 .admin-analytics-kpis {
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(23, 33, 61, 0.08);
+  background: var(--color-surface-white);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   min-width: 0;
   padding: 16px 18px;
 }
@@ -98,9 +98,9 @@
 }
 
 .admin-analytics-tile {
-  background: white;
+  background: var(--color-surface-white);
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   display: block;
   height: 100%;
   min-width: 0;
@@ -136,9 +136,10 @@ a.admin-analytics-tile .admin-analytics-tile-label::after {
 }
 
 /* Order KPIs carry no drilldown: there is no confidentiality-safe admin
-   order list, so they stay visibly static. */
+   order list, so they stay visibly static — the card token keeps them
+   subdued next to the white link tiles. */
 .admin-analytics-static .admin-analytics-tile {
-  background: var(--color-surface, white);
+  background: var(--color-card);
   border-style: dashed;
 }
 
@@ -149,9 +150,9 @@ a.admin-analytics-tile .admin-analytics-tile-label::after {
 }
 
 .admin-analytics-chart {
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(23, 33, 61, 0.08);
+  background: var(--color-surface-white);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   /* Explicit floor so ResponsiveContainer's percentage height can never
      collapse to 0px (DESIGN.md chart rule). */
   min-height: 264px;
@@ -165,10 +166,10 @@ a.admin-analytics-tile .admin-analytics-tile-label::after {
 }
 
 .admin-analytics-tooltip {
-  background: white;
+  background: var(--color-surface-white);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(23, 33, 61, 0.12);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
   font-size: 0.82rem;
   max-width: 240px;
   overflow-wrap: anywhere;
@@ -207,7 +208,7 @@ a.admin-analytics-tile .admin-analytics-tile-label::after {
 .admin-filter-chip {
   align-items: center;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   display: inline-flex;
   font-size: 0.8rem;
   gap: 6px;

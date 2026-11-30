@@ -150,7 +150,8 @@ function isValidDate(value) {
 
 // Normalizes the businesses-section URL filters. Unknown or malformed values
 // are dropped rather than forwarded, so a crafted deep link can never reach
-// the API with params it would reject.
+// the API with params it would reject. A reversed from/to window is dropped
+// wholesale: the API 400s reversed ranges, and half a window is meaningless.
 export function readBusinessFilters(search) {
   const params = new URLSearchParams(
     typeof search === "string" ? search.replace(/^\?/, "") : search,
@@ -159,12 +160,18 @@ export function readBusinessFilters(search) {
   const isVerified = params.get("is_verified");
   const from = params.get("from");
   const to = params.get("to");
+  const fromDate = from && isValidDate(from) ? from : undefined;
+  const toDate = to && isValidDate(to) ? to : undefined;
   return {
     type: type && BUSINESS_TYPES.has(type) ? type : undefined,
     is_verified:
       isVerified === "true" || isVerified === "false" ? isVerified : undefined,
-    from: from && isValidDate(from) ? from : undefined,
-    to: to && isValidDate(to) ? to : undefined,
+    from: fromDate !== undefined && toDate !== undefined && fromDate > toDate
+      ? undefined
+      : fromDate,
+    to: fromDate !== undefined && toDate !== undefined && fromDate > toDate
+      ? undefined
+      : toDate,
   };
 }
 

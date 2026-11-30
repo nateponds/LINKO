@@ -191,6 +191,20 @@ test("readBusinessFilters drops malformed values instead of forwarding them", ()
   assert.equal(readBusinessFilters("?from=20261101").from, undefined);
 });
 
+test("readBusinessFilters drops reversed from/to windows wholesale", () => {
+  assert.deepEqual(
+    readBusinessFilters("?from=2026-11-10&to=2026-11-01"),
+    { type: undefined, is_verified: undefined, from: undefined, to: undefined },
+  );
+  // One-sided windows and ordered pairs still pass through.
+  assert.deepEqual(readBusinessFilters("?from=2026-11-10"), {
+    type: undefined,
+    is_verified: undefined,
+    from: "2026-11-10",
+    to: undefined,
+  });
+});
+
 test("businessTypeLabel capitalizes known types and blanks junk", () => {
   assert.equal(businessTypeLabel("buyer"), "Buyer");
   assert.equal(businessTypeLabel("logistics"), "Logistics");
