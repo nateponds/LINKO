@@ -139,6 +139,21 @@
     display: block;
   }
 
+  @media (max-width: 640px) {
+    .header-toolbar {
+      position: relative;
+    }
+
+    .filter-wrap {
+      position: static;
+    }
+
+    .filter-panel {
+      inset-inline: 0;
+      min-width: 0;
+    }
+  }
+
   .filter-group {
     margin-bottom: 16px;
   }
@@ -356,7 +371,7 @@
   }
 
   .grid-empty {
-    padding: 32px 4px;
+    padding: 32px 24px;
     color: var(--color-muted);
   }
 

@@ -1,3 +1,4 @@
+import Badge from "../../components/ui/Badge";
 import "./ProductCard.css";
 import { imageForCategory } from "../../lib/categoryImages";
 import { peso, stockBadge } from "../../lib/format";
@@ -27,7 +28,7 @@ function ProductCard({ product, onOpen, showSupplier = false, stockText, childre
         {showSupplier && <p className="product-card__by" title={product.business_name}>by {product.business_name}</p>}
         <div className="product-card__meta">
           <span className="product-card__price">{peso(product.unit_price)}</span>
-          <span className={`status ${badge.cls}`}>{badge.label}</span>
+          <Badge className={`status ${badge.cls}`}>{badge.label}</Badge>
         </div>
         {stockText && <div className="product-card__stock">{stockText}</div>}
         {children && <div className="product-card__actions">{children}</div>}

@@ -1,3 +1,4 @@
+import Badge from "../components/ui/Badge";
 import { useDialogFocus } from "../components/ui/useDialogFocus";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -633,7 +634,7 @@ export default function InventoryPage() {
                               key: "status",
                               content: (
                                 <div className="inventory-status-actions">
-                                  <span className={`status ${status.cls}`}>{status.label}</span>
+                                  <Badge className={`status ${status.cls}`}>{status.label}</Badge>
                                   {canManage && <button type="button" className="link-button" aria-label={`Expiry batches for ${item.product_name}`} onClick={() => setExpiryProduct({ ...item, contextBusinessId: activeBusinessId })}>Expiry batches</button>}
                                 </div>
                               ),

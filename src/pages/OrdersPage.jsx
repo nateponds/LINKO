@@ -1,3 +1,4 @@
+import Badge from "../components/ui/Badge";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
@@ -329,7 +330,7 @@ export default function OrdersPage() {
                             cells={[
                               { key: "order", className: "order-identity", content: <>#{order.order_id}<small>{shortDate(order.created_at)}</small></> },
                               { key: "partner", content: partner ?? "-" },
-                              { key: "status", content: <span className={`status ${statusClass(statusLabel(order.status))}`}>{statusLabel(order.status)}</span> },
+                              { key: "status", content: <Badge className={`status ${statusClass(statusLabel(order.status))}`}>{statusLabel(order.status)}</Badge> },
                               { key: "total", className: "order-number-cell", content: peso(order.total) },
                               {
                                 key: "actions",

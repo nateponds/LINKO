@@ -859,6 +859,7 @@
     gap: 12px;
     flex-wrap: wrap;
     margin-top: 18px;
+    padding: 12px 16px;
     color: var(--color-muted);
     font-size: 0.88rem;
   }
@@ -1075,7 +1076,7 @@
   .footer-brand p {
     max-width: 300px;
     margin: 13px 0;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     line-height: 1.65;
   }
 
@@ -1092,7 +1093,7 @@
   .footer-col h4 {
     margin: 0 0 6px;
     color: #fff;
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
   }
@@ -1105,7 +1106,7 @@
     background: none;
     color: rgba(237, 242, 255, 0.55);
     text-decoration: none;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     text-align: left;
     cursor: pointer;
   }
@@ -1123,8 +1124,8 @@
     margin: 0 auto;
     padding: 18px var(--layout-gutter) 0;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
-    color: rgba(237, 242, 255, 0.36);
-    font-size: 0.61rem;
+    color: var(--color-surface-white);
+    font-size: 0.8rem;
   }
 
   .footer-bottom > span:last-child {

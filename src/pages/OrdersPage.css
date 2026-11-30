@@ -315,6 +315,12 @@
   }
 }
 
+@media (max-width: 640px) {
+  .app-shell .orders-page .data-table .expandable-row-panel > td {
+    padding-inline: 16px;
+  }
+}
+
 @media (pointer: coarse) {
   .orders-page {
     .status-tabs button,
