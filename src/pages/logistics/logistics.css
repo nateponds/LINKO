@@ -1068,6 +1068,7 @@
 
 /* Courier cards keep the next decision beside the parcel, independent of navigation. */
 .courier-dashboard {
+  --courier-card-inline-padding: 24px;
   max-width: 1200px;
   margin-inline: auto;
 
@@ -1116,10 +1117,14 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 24px;
-    padding: 22px 24px;
+    padding: 22px var(--courier-card-inline-padding);
     border: 1px solid #dce3ed;
     border-radius: 12px;
     box-shadow: none;
+  }
+
+  .courier-list > .pagination-controls {
+    padding-inline: var(--courier-card-inline-padding);
   }
 
   .parcel-card-header {
@@ -1228,10 +1233,11 @@
   }
 
   @media (max-width: 600px) {
+    --courier-card-inline-padding: 16px;
     .logistics-summary-grid { grid-template-columns: minmax(0, 1fr); }
     .logistics-summary-card { align-items: stretch; flex-direction: column; gap: 14px; padding: 16px; }
     .logistics-summary-action { width: 100%; box-sizing: border-box; }
-    .courier-parcel { padding: 16px; }
+    .courier-parcel { padding-block: 16px; }
     .parcel-card-header { margin-bottom: 12px; }
     .parcel-card-header .status { white-space: normal; text-align: right; }
     .parcel-card-actions { flex-direction: column; }
