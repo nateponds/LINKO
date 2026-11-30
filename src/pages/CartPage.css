@@ -249,6 +249,12 @@
     font-size: 0.9rem;
   }
 
+  @media (max-width: 600px) {
+    .cart-checkout-bar .ui-btn {
+      min-height: 44px;
+    }
+  }
+
   :is(input, select, a, button):focus {
     scroll-margin-bottom: calc(100px + var(--mobile-nav-height, 0px));
   }
