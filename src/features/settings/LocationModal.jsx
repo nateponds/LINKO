@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useAuth } from "../../auth/AuthProvider";
 import { apiSend } from "../../lib/api";
+import AlertBanner from "../../components/ui/AlertBanner";
+import Button from "../../components/ui/Button";
 import MapPicker from "../../components/ui/MapPicker";
 import { addressBookCopy } from "./addressCopy";
 import { X, AlertTriangle } from "lucide-react";
@@ -153,18 +155,18 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
             <h3>Discard unsaved changes?</h3>
             <p>You have made changes to your location that haven't been saved.</p>
             <div className="settings-modal-confirm-actions">
-              <button className="settings-btn settings-btn-outline" onClick={() => {
+              <Button variant="outline" size="sm" onClick={() => {
                 setMapStatus(INITIAL_MAP_STATUS);
                 setConfirmClose(false);
               }}>
                 Keep editing
-              </button>
-              <button className="settings-btn settings-btn-danger" onClick={() => {
+              </Button>
+              <Button variant="danger" size="sm" onClick={() => {
                 setConfirmClose(false);
                 onClose();
               }}>
                 Discard changes
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
@@ -228,28 +230,28 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
               </div>
             </div>
 
-            {saveError && <div className="settings-modal-alert error" role="alert">{saveError}</div>}
+            {saveError && <AlertBanner variant="error" className="settings-modal-notice">{saveError}</AlertBanner>}
             
             <div className="settings-modal-footer">
               <div className="settings-modal-footer-start">
                 {mapStatus === "ready" && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="danger"
+                    size="sm"
                     onClick={handleClearPin}
-                    className="settings-btn settings-btn-danger"
                     disabled={form.latitude === "" && form.longitude === ""}
                   >
                     Clear Pin
-                  </button>
+                  </Button>
                 )}
               </div>
               <div className="settings-modal-footer-end">
-                <button type="button" className="settings-btn settings-btn-outline" onClick={requestClose}>
+                <Button variant="outline" size="sm" onClick={requestClose}>
                   Cancel
-                </button>
-                <button type="submit" className="settings-btn settings-btn-primary" disabled={saving || !dirty}>
+                </Button>
+                <Button type="submit" variant="primary" size="sm" disabled={saving || !dirty}>
                   {saving ? "Saving…" : "Save address"}
-                </button>
+                </Button>
               </div>
             </div>
           </form>
