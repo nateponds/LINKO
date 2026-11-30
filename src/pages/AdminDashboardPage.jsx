@@ -1,3 +1,4 @@
+import Badge from "../components/ui/Badge";
 import ExpandableTableRow from "../components/ui/ExpandableTableRow";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -369,7 +370,7 @@ export default function AdminDashboardPage() {
                       cells={[
                         { key: "user", content: <>{entry.full_name ?? entry.email}<small>{entry.email}</small></> },
                         { key: "role", content: entry.global_role ? formatRoleLabel(entry.global_role) : "-" },
-                        { key: "status", content: <span className={`status ${entry.is_active ? "notified" : "cancelled"}`}>{entry.is_active ? "Active" : "Inactive"}</span> },
+                        { key: "status", content: <Badge className={`status ${entry.is_active ? "notified" : "cancelled"}`}>{entry.is_active ? "Active" : "Inactive"}</Badge> },
                         { key: "actions", content: <button type="button" className="admin-action-btn" disabled={busy} onClick={() => requestToggleUserActive(entry)}>{busy ? "Updating…" : entry.is_active ? "Deactivate" : "Reactivate"}</button> },
                       ]}
                     >
@@ -407,7 +408,7 @@ export default function AdminDashboardPage() {
                       cells={[
                         { key: "business", content: business.business_name },
                         { key: "type", content: business.business_type ?? "-" },
-                        { key: "status", content: <span className={`status ${business.is_verified ? "notified" : "waiting"}`}>{business.is_verified ? "Verified" : "Unverified"}</span> },
+                        { key: "status", content: <Badge className={`status ${business.is_verified ? "notified" : "waiting"}`}>{business.is_verified ? "Verified" : "Unverified"}</Badge> },
                         { key: "actions", content: <button type="button" className="admin-action-btn" disabled={busy} onClick={() => requestToggleBusinessVerified(business)}>{busy ? "Updating…" : business.is_verified ? "Unverify" : "Verify"}</button> },
                       ]}
                     >

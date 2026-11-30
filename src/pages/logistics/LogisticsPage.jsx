@@ -1,3 +1,4 @@
+import Badge from "../../components/ui/Badge";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Settings } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
@@ -424,7 +425,7 @@ export default function LogisticsPage() {
                                 <span><small>To</small> {parcel.receiver.business_name}</span>
                               </>,
                             },
-                            { key: "status", className: "parcel-progress", content: <span className={`status ${statusClass(parcel.current_status)}`}>{parcel.current_status ?? "-"}</span> },
+                            { key: "status", className: "parcel-progress", content: <Badge className={`status ${statusClass(parcel.current_status)}`}>{parcel.current_status ?? "-"}</Badge> },
                             {
                               key: "actions",
                               className: "parcel-actions",

@@ -1,3 +1,4 @@
+import Badge from "../components/ui/Badge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowLeftRight, FileText, RotateCcw } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -300,11 +301,11 @@ export default function InvoicePage() {
                     </span>
                     <span>{shortDate(visibleInvoice.issued_at)}</span>
                     <span>{peso(visibleInvoice.total)}</span>
-                    <span
+                    <Badge
                       className={`status ${statusClass(statusLabel(visibleInvoice.order_status))}`}
                     >
                       {statusLabel(visibleInvoice.order_status)}
-                    </span>
+                    </Badge>
                   </Link>
                     );
                   })}
