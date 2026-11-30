@@ -1,4 +1,5 @@
 import Badge from "../components/ui/Badge";
+import ListEmptyState from "../components/ui/ListEmptyState";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
@@ -268,8 +269,7 @@ export default function OrdersPage() {
                   <button type="button" className="clear-list-filters" onClick={resource.reload}>Try again</button>
                 </div>
               ) : (orders?.length ?? 0) === 0 ? (
-                <div className="page-empty">
-                  {search.q || statusFilter !== "All" ? "No orders match these filters." : "No orders are visible for this account yet."}
+                <ListEmptyState message={search.q || statusFilter !== "All" ? "No orders match these filters." : "No orders are visible for this account yet."}>
                   {(search.q || statusFilter !== "All") && (
                     <button
                       className="clear-list-filters"
@@ -279,7 +279,7 @@ export default function OrdersPage() {
                       {list.q ? "Clear search" : "Clear filters"}
                     </button>
                   )}
-                </div>
+                </ListEmptyState>
               ) : (
                 <>
                   {resource.error && (

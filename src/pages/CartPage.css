@@ -23,7 +23,6 @@
   }
 
   .cart-page-header p,
-  .cart-empty,
   .cart-cod-note {
     color: var(--color-muted);
     font-size: 0.9rem;

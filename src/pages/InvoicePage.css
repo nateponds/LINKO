@@ -103,12 +103,6 @@
     text-decoration: underline;
   }
 
-  .invoice-error--inline {
-    margin: 14px 0;
-    padding: 14px;
-    box-shadow: none;
-  }
-
   /* data table flat on the page - no card, no shadow */
   .invoice-list-header,
   .invoice-list-row {

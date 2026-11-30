@@ -133,7 +133,7 @@ export default function AdminDashboardPage() {
   const [operations, setOperations] = useState(null);
   const [operationsError, setOperationsError] = useState(null);
   const [outcomePeriod, setOutcomePeriod] = useState("all");
-  const [outcomeState, setOutcomeState] = useState({ data: null, error: null, key: "all" });
+  const [outcomeState, setOutcomeState] = useState({ data: null, error: null, key: null });
   const [stuck, setStuck] = useState({ count: null, error: null, loading: true });
   // A period change starts a new request; the previous period's data is held
   // back (loading) until its own response arrives, so numbers never mix.
@@ -170,10 +170,12 @@ export default function AdminDashboardPage() {
     const params = new URLSearchParams(outcomePeriodRange(outcomePeriod));
     const qs = params.toString();
     apiGet(`/api/admin/parcel-outcomes${qs ? `?${qs}` : ""}`, { signal: controller.signal })
-      .then((data) => setOutcomeState({ data, error: null, key }))
+      .then((data) => {
+        if (!controller.signal.aborted) setOutcomeState({ data, error: null, key });
+      })
       .catch((error) => {
-        if (error?.name !== "AbortError") {
-          setOutcomeState((previous) => ({ data: previous.data, error, key }));
+        if (!controller.signal.aborted && error?.name !== "AbortError") {
+          setOutcomeState({ data: null, error, key });
         }
       });
     return () => controller.abort();
@@ -279,6 +281,15 @@ export default function AdminDashboardPage() {
   const usersPagination = usersResource.pagination ?? { page: usersList.page, limit: usersList.limit, total_items: 0, total_pages: 0 };
   const businessesPagination = businessesResource.pagination ?? { page: businessesList.page, limit: businessesList.limit, total_items: 0, total_pages: 0 };
 
+  let returnRateLabel = "Return rate (%)";
+  if (outcomes.loading) {
+    returnRateLabel += " — loading";
+  } else if (outcomes.data?.total === 0) {
+    returnRateLabel += " — no parcels booked in this period";
+  } else if (outcomes.data?.total > 0) {
+    returnRateLabel += ` — ${outcomes.data.returned} of ${outcomes.data.total} parcels returned`;
+  }
+
   return (
     <AppLayout>
       <div className="admin-page">
@@ -287,6 +298,7 @@ export default function AdminDashboardPage() {
           label="Operations that need an admin decision"
           loading={!operations && !operationsError}
           error={operationsError}
+          errorLabel="Could not load admin operations."
           items={[
             // Order and stock tiles are counts only: admins cannot open orders or inventory.
             { key: "pending",value: operations?.openOrders?.pending, label: "Pending orders", hint: "Accept, reject, or follow up", empty: "No pending orders" },
@@ -313,7 +325,8 @@ export default function AdminDashboardPage() {
           <DecisionStrip
             label="Parcel outcomes"
             loading={outcomes.loading || stuck.loading}
-            error={outcomes.error?.message ?? stuck.error?.message ?? null}
+            error={outcomes.error ?? stuck.error}
+            errorLabel="Could not load parcel outcomes."
             items={[
               {
                 key: "returnRate",
@@ -321,9 +334,7 @@ export default function AdminDashboardPage() {
                 value: outcomes.data && outcomes.data.total > 0
                   ? Math.round((outcomes.data.returned / outcomes.data.total) * 100)
                   : 0,
-                label: outcomes.data && outcomes.data.total > 0
-                  ? `Return rate (%) — ${outcomes.data.returned} of ${outcomes.data.total} parcels returned`
-                  : "Return rate (%) — no parcels booked in this period",
+                label: returnRateLabel,
               },
               {
                 key: "deliveryFailed",
@@ -369,6 +380,8 @@ export default function AdminDashboardPage() {
         </section>
         <section className="admin-section">
           <div className="admin-section-head"><h2>Users</h2></div>
+          {mutationError?.section === "users" && <AlertBanner variant="error">{mutationError.message}</AlertBanner>}
+          {usersResource.error && <AlertBanner variant="error">Could not load users.</AlertBanner>}
           <SearchField value={usersSearch.value} onChange={usersSearch.setValue} onSubmit={usersSearch.submit} onClear={usersSearch.clear} label="Search users" placeholder="Name, email, business, or role" />
           <details className="admin-create-user">
             <summary>Create user</summary>
@@ -378,13 +391,11 @@ export default function AdminDashboardPage() {
             {form.kind === "courier" ? <><label><span>Phone</span><input type="text" value={form.phone_number} onChange={(event) => updateForm("phone_number", event.target.value)} placeholder="+639170000000" /></label><label><span>Vehicle</span><input type="text" value={form.vehicle_type} onChange={(event) => updateForm("vehicle_type", event.target.value)} placeholder="Motorcycle" /></label><label><span>Branch</span><select value={form.assigned_branch_id} onChange={(event) => updateForm("assigned_branch_id", event.target.value)}><option value="">No branch</option>{branches.map((branch) => <option key={branch.branch_id} value={branch.branch_id}>{branch.branch_name}</option>)}</select></label></> : null}
             </div><div className="admin-form-actions">{formError && <AlertBanner variant="error">{formError}</AlertBanner>}<Button type="submit" variant="primary" disabled={creating}>{creating ? "Creating…" : "Create user"}</Button></div></form>
           </details>
-          {mutationError?.section === "users" && <AlertBanner variant="error">{mutationError.message}</AlertBanner>}
-          {usersResource.error ? <div className="page-empty admin-error">Could not load users: {usersResource.error.message}</div> : null}
           <div className="table-card" aria-busy={usersResource.loading}>
             {!usersResource.data && usersResource.loading && visibleUsers.length === 0 ? (
               <TableSkeleton columns={4} rows={6} label="Loading users" />
             ) : visibleUsers.length === 0 ? (
-              <EmptyList query={usersList.q} label="users" onClear={usersSearch.clear} />
+              !usersResource.error && <EmptyList query={usersList.q} label="users" onClear={usersSearch.clear} />
             ) : (
               <table className="data-table admin-compact-table">
                 <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col" className="table-status">Status</th><th scope="col">Actions</th></tr></thead>
@@ -416,13 +427,13 @@ export default function AdminDashboardPage() {
         <section className="admin-section">
           <div className="admin-section-head"><h2>Businesses</h2></div>
           {mutationError?.section === "businesses" && <AlertBanner variant="error">{mutationError.message}</AlertBanner>}
+          {businessesResource.error && <AlertBanner variant="error">Could not load businesses.</AlertBanner>}
           <SearchField value={businessesSearch.value} onChange={businessesSearch.setValue} onSubmit={businessesSearch.submit} onClear={businessesSearch.clear} label="Search businesses" placeholder="Name, type, or member" />
-          {businessesResource.error ? <div className="page-empty admin-error">Could not load businesses: {businessesResource.error.message}</div> : null}
           <div className="table-card" aria-busy={businessesResource.loading}>
             {!businessesResource.data && businessesResource.loading && visibleBusinesses.length === 0 ? (
               <TableSkeleton columns={4} rows={6} label="Loading businesses" />
             ) : visibleBusinesses.length === 0 ? (
-              <EmptyList query={businessesList.q} label="businesses" onClear={businessesSearch.clear} />
+              !businessesResource.error && <EmptyList query={businessesList.q} label="businesses" onClear={businessesSearch.clear} />
             ) : (
               <table className="data-table admin-compact-table">
                 <thead><tr><th scope="col">Business</th><th scope="col">Type</th><th scope="col" className="table-status">Status</th><th scope="col">Actions</th></tr></thead>

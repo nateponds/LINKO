@@ -1,3 +1,4 @@
+import { Skeleton } from "../../components/ui/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MapPin, Package, ArrowUpRight, Check, AlertCircle } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
@@ -81,7 +82,9 @@ function CourierStopDetails({ parcelId, returning, pickup, businessName }) {
     <div ref={addressRef}>
       <span className="courier-destination-label">{pickup ? "Pick up from" : returning ? "Return to sender" : "Deliver to"}</span>
       <h2>{businessName}</h2>
-      {detail && <div className="courier-destination-address">{address || "Address unavailable"}</div>}
+      <div className="courier-destination-address" title={address || undefined}>
+        {detail ? address || "Address unavailable" : <Skeleton width="70%" height="1lh" />}
+      </div>
     </div>
   );
 }
@@ -133,6 +136,12 @@ export default function CourierDashboardPage() {
   function changeAssignment(value) {
     window.clearTimeout(searchTimerRef.current);
     list.update({ q: searchDraft.value, filters: { assignment: value } });
+  }
+
+  function clearSearch() {
+    window.clearTimeout(searchTimerRef.current);
+    setSearchDraft({ query: list.q, value: "" });
+    list.setQuery("");
   }
 
   function handleQuickActionClick(parcel, statusUpdate, remarks) {
@@ -278,11 +287,7 @@ export default function CourierDashboardPage() {
               window.clearTimeout(searchTimerRef.current);
               list.setQuery(next);
             }}
-            onClear={() => {
-              window.clearTimeout(searchTimerRef.current);
-              setSearchDraft({ query: list.q, value: "" });
-              list.setQuery("");
-            }}
+            onClear={clearSearch}
             label="Parcel number, sender, or receiver"
             placeholder="Search parcel number, sender, or receiver"
           />
@@ -298,20 +303,22 @@ export default function CourierDashboardPage() {
             <CourierCardsSkeleton />
           ) : resource.error && !parcels?.length ? (
             <LogisticsNotice
-              message={`Could not load assignments: ${resource.error.message}`}
+              message="Could not load assignments."
+              error={resource.error}
               onRetry={resource.reload}
             />
           ) : (parcels?.length ?? 0) === 0 ? (
             <LogisticsNotice
               message={list.q ? "No assignments match your search." : COURIER_EMPTY_COPY[assignment]}
-              onRetry={list.q ? () => list.setQuery("") : undefined}
+              onRetry={list.q ? clearSearch : undefined}
               retryLabel="Clear search"
             />
           ) : (
             <>
               {resource.error && (
                 <LogisticsNotice
-                  message={`Could not refresh assignments: ${resource.error.message}`}
+                  message="Could not load assignments. Showing previous results."
+                  error={resource.error}
                   onRetry={resource.reload}
                 />
               )}

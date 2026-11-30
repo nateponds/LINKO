@@ -9,7 +9,6 @@ import PaginationControls from "../../components/ui/PaginationControls";
 import SearchField from "../../components/ui/SearchField";
 import { useAuth } from "../../auth/AuthProvider";
 import { ACTION_ACCESS } from "../../auth/roleAccess";
-import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useListUrlState } from "../../hooks/useListUrlState";
 import { usePaginatedResource } from "../../hooks/usePaginatedResource";
 import { apiGet, apiSend } from "../../lib/api";
@@ -36,18 +35,23 @@ function problemText(problems) {
   return problems.join(" ");
 }
 
-function useDebouncedListSearch({ q, setQuery }) {
-  const [value, setValue] = useState(q);
-  const debouncedValue = useDebouncedValue(value, 300);
+function useDebouncedListSearch({ q, update }) {
+  const [draft, setDraft] = useState({ query: q, value: q });
+  if (draft.query !== q) setDraft({ query: q, value: q });
+  const value = draft.query === q ? draft.value : q;
+
   useEffect(() => {
-    // URL navigation (reload/back/forward) remains authoritative.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setValue(q);
-  }, [q]);
-  useEffect(() => {
-    if (debouncedValue !== q) setQuery(debouncedValue);
-  }, [debouncedValue, q, setQuery]);
-  return { value, setValue, submit: () => setQuery(value), clear: () => { setValue(""); setQuery(""); } };
+    if (value === q) return undefined;
+    const timer = window.setTimeout(() => update({ q: value }, { replace: true }), 300);
+    return () => window.clearTimeout(timer);
+  }, [q, update, value]);
+
+  function commit(query) {
+    setDraft({ query: q, value: query });
+    update({ q: query }, { replace: true });
+  }
+
+  return { value, setValue: (next) => setDraft({ query: q, value: next }), submit: () => commit(value), clear: () => commit("") };
 }
 
 function useClampListPage({ page, setPage }, pagination) {
@@ -74,7 +78,7 @@ function useVisibleRows(resource) {
 function ListState({ resource, items, query, label, onClear, onRetry, children }) {
   if (!resource.data && resource.loading && items.length === 0) return <ListRowsSkeleton label={`Loading ${label}`} />;
   if (resource.error && items.length === 0) {
-    return <LogisticsNotice message={`Could not load ${label}: ${resource.error.message}`} onRetry={onRetry} />;
+    return <LogisticsNotice message={`Could not load ${label}.`} error={resource.error} onRetry={onRetry} />;
   }
   if (items.length === 0) {
     return (
@@ -132,6 +136,11 @@ export default function LogisticsManagementPage() {
   function reportCourierError(scope, message) {
     setCourierError(message);
     setCourierErrorScope(scope);
+  }
+
+  function retryBranches() {
+    branchesResource.reload();
+    if (optionsError) void reloadBranchOptions();
   }
 
   async function reloadBranchOptions() {
@@ -395,7 +404,7 @@ export default function LogisticsManagementPage() {
       <div className="logistics-page management-page">
         <div className="page-head"><h1>Logistics Management</h1></div>
         {optionsError ? (
-          <LogisticsNotice message={`Could not load branch options: ${optionsError}`} onRetry={reloadBranchOptions} />
+          <LogisticsNotice message="Branches are unavailable for courier assignments." error={optionsError} />
         ) : null}
         <div className="logistics-grid management-grid">
           <section className="management-section">
@@ -409,10 +418,10 @@ export default function LogisticsManagementPage() {
             <SearchField value={branchesSearch.value} onChange={branchesSearch.setValue} onSubmit={branchesSearch.submit} onClear={branchesSearch.clear} label="Search branches" placeholder="Name or location" />
             {branchErrorScope === "list" && branchError ? <p className="logistics-form-error" role="alert">{branchError}</p> : null}
             {branchesResource.error && visibleBranches.length > 0 ? (
-              <LogisticsNotice message={`Could not refresh branches: ${branchesResource.error.message}`} onRetry={branchesResource.reload} />
+              <LogisticsNotice message="Could not load branches. Showing previous results." error={branchesResource.error} onRetry={retryBranches} />
             ) : null}
             <div className="management-list-wrap" aria-busy={branchesResource.loading}>
-              <ListState resource={branchesResource} items={visibleBranches} query={branchesList.q} label="branches" onClear={branchesSearch.clear} onRetry={branchesResource.reload}>
+              <ListState resource={branchesResource} items={visibleBranches} query={branchesList.q} label="branches" onClear={branchesSearch.clear} onRetry={retryBranches}>
                 <ul className="logistics-list">
                   {visibleBranches.map((branch) => {
                     const editing = editingBranchId === branch.branch_id;
@@ -462,7 +471,7 @@ export default function LogisticsManagementPage() {
             <SearchField value={couriersSearch.value} onChange={couriersSearch.setValue} onSubmit={couriersSearch.submit} onClear={couriersSearch.clear} label="Search couriers" placeholder="Name, phone, vehicle, or branch" />
             {courierErrorScope === "list" && courierError ? <p className="logistics-form-error" role="alert">{courierError}</p> : null}
             {couriersResource.error && visibleCouriers.length > 0 ? (
-              <LogisticsNotice message={`Could not refresh couriers: ${couriersResource.error.message}`} onRetry={couriersResource.reload} />
+              <LogisticsNotice message="Could not load couriers. Showing previous results." error={couriersResource.error} onRetry={couriersResource.reload} />
             ) : null}
             <div className="management-list-wrap" aria-busy={couriersResource.loading}>
               <ListState resource={couriersResource} items={visibleCouriers} query={couriersList.q} label="couriers" onClear={couriersSearch.clear} onRetry={couriersResource.reload}>
@@ -512,7 +521,7 @@ export default function LogisticsManagementPage() {
             <h2>Service Tiers</h2>
             {tiersLoading && serviceTiers.length === 0 ? <ListRowsSkeleton rows={3} label="Loading service tiers" /> : (
               <>
-                {tierLoadError ? <LogisticsNotice message={`Could not load service tiers: ${tierLoadError}`} onRetry={reloadTiers} /> : null}
+                {tierLoadError ? <LogisticsNotice message="Could not load service tiers." error={tierLoadError} onRetry={reloadTiers} /> : null}
                 {serviceTiers.length === 0 && !tierLoadError ? <LogisticsNotice message="No service tiers yet." /> : serviceTiers.length > 0 ? (
               <ul className="logistics-list management-tier-list">
                 {serviceTiers.map((tier) => (

@@ -154,24 +154,6 @@
   margin-top: 16px;
 }
 
-.dashboard-page .dashboard-error {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 24px;
-  padding: 14px;
-  border: 1px solid #f0d5ce;
-  border-radius: 8px;
-  background: #fff5f3;
-  color: #893726;
-}
-
-.dashboard-page .dashboard-error p {
-  margin: 3px 0 0;
-}
-
-.dashboard-page .dashboard-error button,
 .dashboard-page .dashboard-disclosure {
   display: inline-flex;
   align-items: center;

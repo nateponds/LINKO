@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonStatus } from "../../components/ui/Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../auth/AuthProvider";
 import { apiGet, apiSend } from "../../lib/api";
@@ -32,24 +33,25 @@ export default function BusinessLocation() {
   }, []);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     (async () => {
       setLoading(true);
       setLoadError(null);
       try {
-        const data = await apiGet("/api/settings/addresses");
-        if (!active) return;
+        const data = await apiGet("/api/settings/addresses", { signal });
+        if (signal.aborted) return;
         setAddresses(Array.isArray(data.addresses) ? data.addresses : []);
       } catch (err) {
-        if (active) {
+        if (!signal.aborted && err.name !== "AbortError") {
           setAddresses([]);
-          setLoadError(err.message);
+          setLoadError(true);
         }
       } finally {
-        if (active) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => controller.abort();
   }, [activeBusinessId]);
 
   async function afterChange(message) {
@@ -92,9 +94,12 @@ export default function BusinessLocation() {
       <div className="settings-card">
         <div className="settings-card-body">
           {loading ? (
-            <p className="location-context">Loading addresses…</p>
+            <SkeletonStatus label="Loading addresses" className="skeleton-stack">
+              <Skeleton width="40%" height="1em" />
+              <Skeleton width="70%" height="1em" />
+            </SkeletonStatus>
           ) : loadError ? (
-            <p className="location-context">{loadError}</p>
+            <AlertBanner variant="error">Could not load addresses.</AlertBanner>
           ) : addresses.length === 0 ? (
             <p className="location-context">No addresses yet. Add one to pin this business.</p>
           ) : (

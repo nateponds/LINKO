@@ -1,5 +1,7 @@
+import AlertBanner from "../components/ui/AlertBanner";
+import Button from "../components/ui/Button";
 import { useState, useEffect } from "react";
-import { ChevronDown, TriangleAlert } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Area,
@@ -213,14 +215,10 @@ export default function DashboardPage() {
             </SkeletonStatus>
           )}
           {current?.error && (
-            <div className="dashboard-error" role="alert">
-              <TriangleAlert size={20} aria-hidden="true" />
-              <div>
-                <strong>{overview ? "Sales data couldn’t load" : "Dashboard couldn’t load"}</strong>
-                <p>Try again to refresh your orders and sales.</p>
-              </div>
-              <button type="button" onClick={() => setAttempt((previous) => previous + 1)}>Try again</button>
-            </div>
+            <AlertBanner variant="error" action={<Button variant="outline" size="sm" onClick={() => setAttempt((previous) => previous + 1)}>Try again</Button>}>
+              <strong>{overview ? "Sales data couldn’t load" : "Dashboard couldn’t load"}</strong>
+              <p>Try again to refresh your orders and sales.</p>
+            </AlertBanner>
           )}
 
           {stats && (
@@ -283,17 +281,21 @@ export default function DashboardPage() {
                     </div>
                     <strong>{peso(stats.revenue)}</strong>
                   </div>
-                  <div className="chart-wrap">
-                    <ResponsiveContainer width="100%" height={310}>
-                      <LineChart data={stats.revenueTrend} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                        <CartesianGrid vertical={false} stroke="var(--color-chart-grid)" />
-                        <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }} minTickGap={28} dy={6} />
-                        <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }} width={54} tickFormatter={(value) => `₱${value.toLocaleString("en-PH")}`} />
-                        <Tooltip content={<RevenueTooltip />} cursor={{ stroke: "var(--color-border)" }} />
-                        <Line type="monotone" dataKey="value" stroke="var(--color-success)" strokeWidth={2.5} strokeLinecap="round" dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--color-surface-white)" }} isAnimationActive={false} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
+                  {stats.revenueTrend.some((point) => point.value > 0) ? (
+                    <div className="chart-wrap">
+                      <ResponsiveContainer width="100%" height={310}>
+                        <LineChart data={stats.revenueTrend} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+                          <CartesianGrid vertical={false} stroke="var(--color-chart-grid)" />
+                          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }} minTickGap={28} dy={6} />
+                          <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }} width={54} tickFormatter={(value) => `₱${value.toLocaleString("en-PH")}`} />
+                          <Tooltip content={<RevenueTooltip />} cursor={{ stroke: "var(--color-border)" }} />
+                          <Line type="monotone" dataKey="value" stroke="var(--color-success)" strokeWidth={2.5} strokeLinecap="round" dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--color-surface-white)" }} isAnimationActive={false} />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  ) : (
+                    <p className="panel-empty">No revenue was invoiced in this period.</p>
+                  )}
                 </section>
               </div>
 
