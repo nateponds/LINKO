@@ -1,3 +1,5 @@
+import AlertBanner from "../components/ui/AlertBanner";
+import Button from "../components/ui/Button";
 import "./SupplierDiscoveryPage.css";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
@@ -22,36 +24,37 @@ function SupplierDiscoveryPage() {
   const query = (searchParams.get("q") ?? "").trim();
   const isFiltered = query || searchParams.get("category");
 
-  const [products, setProducts] = useState([]);
-  const [suppliers, setSuppliers] = useState([]);
-  const [promoLoaded, setPromoLoaded] = useState(false);
+  const [promoAttempt, setPromoAttempt] = useState(0);
+  const [promo, setPromo] = useState(null);
+  const currentPromo = promo?.attempt === promoAttempt ? promo : null;
+  const promoError = currentPromo?.error;
+  const promoLoaded = Boolean(currentPromo);
 
   useEffect(() => {
     if (isFiltered) return undefined;
 
-    let cancelled = false;
-    async function load() {
-      try {
-        const [productList, supplierList] = await Promise.all([
-          apiGet("/api/products?limit=10"),
-          apiGet("/api/suppliers?limit=10"),
-        ]);
-        if (cancelled) return;
-        setProducts(normalizePage(productList).items);
-        setSuppliers(normalizePage(supplierList).items);
-      } catch {
-        // Home promo content is a nice-to-have; the supplier grid below
-        // still works if this fails, so fail silently here.
-      } finally {
-        if (!cancelled) setPromoLoaded(true);
+    const controller = new AbortController();
+    const { signal } = controller;
+    Promise.all([
+      apiGet("/api/products?limit=10", { signal }),
+      apiGet("/api/suppliers?limit=10", { signal }),
+    ]).then(([productList, supplierList]) => {
+      if (signal.aborted) return;
+      setPromo({
+        attempt: promoAttempt,
+        products: normalizePage(productList).items,
+        suppliers: normalizePage(supplierList).items,
+      });
+    }).catch((error) => {
+      if (!signal.aborted && error.name !== "AbortError") {
+        setPromo({ attempt: promoAttempt, error: true });
       }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [isFiltered]);
+    });
+    return () => controller.abort();
+  }, [isFiltered, promoAttempt]);
 
+  const products = currentPromo?.products ?? [];
+  const suppliers = currentPromo?.suppliers ?? [];
   const featuredProducts = products.slice(0, 5);
   const moreProducts = products.slice(5, 10);
   const topWholesalers = [...suppliers]
@@ -88,6 +91,8 @@ function SupplierDiscoveryPage() {
               </div>
               <img src={imageForCategory("Produce", 800)} alt="Fresh produce available from wholesale suppliers" className="market-intro__image" />
             </section>
+
+            {promoError && <AlertBanner variant="error" action={<Button variant="outline" size="sm" onClick={() => setPromoAttempt((previous) => previous + 1)}>Try again</Button>}>Could not load featured products.</AlertBanner>}
 
             {!promoLoaded ? (
               <section className="home-section">

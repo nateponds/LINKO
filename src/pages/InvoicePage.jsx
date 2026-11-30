@@ -1,4 +1,7 @@
+import AlertBanner from "../components/ui/AlertBanner";
 import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import ListEmptyState from "../components/ui/ListEmptyState";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowLeftRight, FileText, RotateCcw } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -226,21 +229,22 @@ export default function InvoicePage() {
             {invoices === null && listResource.loading ? (
               <InvoiceListSkeleton />
             ) : listResource.error && !invoices?.length ? (
-              <div className="invoice-error">
-                Could not load invoices: {listResource.error.message}
-              </div>
+              <AlertBanner variant="error" action={<Button variant="outline" size="sm" onClick={listResource.reload}>Try again</Button>}>Could not load invoices.</AlertBanner>
             ) : (invoices?.length ?? 0) === 0 ? (
-              <div className="invoice-error">
-                {search.q ? "No invoices match your search." : "No invoices are visible for this account yet."}
-                {search.q && (
-                  <button className="clear-list-filters" type="button" onClick={() => search.submit("", { replace: true })}>
-                    Clear search
-                  </button>
-                )}
+              <div className="table-card">
+                <ListEmptyState message={search.q ? "No invoices match your search." : "No invoices are visible for this account yet."}>
+                  {search.q && (
+                    <button className="clear-list-filters" type="button" onClick={() => search.submit("", { replace: true })}>
+                      Clear search
+                    </button>
+                  )}
+                </ListEmptyState>
               </div>
             ) : (
               <>
-                {listResource.error && <div className="invoice-error invoice-error--inline">Could not refresh invoices: {listResource.error.message}</div>}
+                {listResource.error && (
+                  <AlertBanner variant="error" action={<Button variant="outline" size="sm" onClick={listResource.reload}>Try again</Button>}>Could not refresh invoices. Showing previous results.</AlertBanner>
+                )}
                 <div className="invoice-list">
                   <div className="invoice-list-header" aria-hidden="true">
                     <span>Invoice</span>

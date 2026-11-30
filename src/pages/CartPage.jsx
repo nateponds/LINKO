@@ -1,3 +1,4 @@
+import ListEmptyState from "../components/ui/ListEmptyState";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
@@ -206,19 +207,19 @@ export default function CartPage() {
         <header className="cart-page-header">
           <div>
             <h1>Cart</h1>
-            <p>
-              {groups.length === 0
-                ? "Your cart is empty."
-                : `${itemCount} item${itemCount === 1 ? "" : "s"} from ${groups.length} supplier${groups.length === 1 ? "" : "s"}.`}
-            </p>
+            {groups.length > 0 && (
+              <p>{itemCount} item{itemCount === 1 ? "" : "s"} from {groups.length} supplier{groups.length === 1 ? "" : "s"}.</p>
+            )}
           </div>
           <ShoppingCart size={22} />
         </header>
 
         {groups.length === 0 ? (
-          <p className="cart-empty">
-            <Link to="/">Browse wholesalers</Link>
-          </p>
+          <div className="table-card">
+            <ListEmptyState message="Your cart is empty.">
+              <Link to="/suppliers">Browse wholesalers</Link>
+            </ListEmptyState>
+          </div>
         ) : (
           <div className="cart-groups">
             {groups.map((group) => (

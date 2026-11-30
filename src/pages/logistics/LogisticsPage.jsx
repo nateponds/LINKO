@@ -98,6 +98,11 @@ export default function LogisticsPage() {
     setSearchDraft({ query: list.q, value: list.q });
   }
   const statusFilterDetailsRef = useRef(null);
+  function clearParcelFilters() {
+    window.clearTimeout(searchTimerRef.current);
+    list.update({ q: "", filters: { status: "", assignment: "", aging: "", stuck: "", courier_id: "" } });
+  }
+
   const hasParcelFilters = Boolean(list.q || statusFilter !== "All" || assignmentFilter || agingFilter || stuckFilter || courierIdFilter);
   const selectedCourier = courierResource.items.find((courier) => String(courier.courier_id) === selectedCourierId) ?? null;
   const activeCourier = courierResource.items.find((courier) => String(courier.courier_id) === courierIdFilter) ?? null;
@@ -341,10 +346,7 @@ export default function LogisticsPage() {
             <button
               className="clear-list-filters"
               type="button"
-              onClick={() => {
-                window.clearTimeout(searchTimerRef.current);
-                list.update({ q: "", filters: { status: "", assignment: "", aging: "", stuck: "", courier_id: "" } });
-              }}
+              onClick={clearParcelFilters}
             >
               Clear filters
             </button>
@@ -381,17 +383,21 @@ export default function LogisticsPage() {
           ) : resource.error && !parcels?.length ? (
             <LogisticsNotice
               message="Could not load parcels."
+              error={resource.error}
               onRetry={resource.reload}
             />
           ) : (parcels?.length ?? 0) === 0 ? (
             <LogisticsNotice
               message={hasParcelFilters ? "No parcels match these filters." : "No parcels are visible for this account yet."}
+              onRetry={hasParcelFilters ? clearParcelFilters : undefined}
+              retryLabel="Clear filters"
             />
           ) : (
             <>
               {resource.error && (
                 <LogisticsNotice
-                  message="Could not refresh parcels. Showing previous results."
+                  message="Could not load parcels. Showing previous results."
+                  error={resource.error}
                   onRetry={resource.reload}
                 />
               )}

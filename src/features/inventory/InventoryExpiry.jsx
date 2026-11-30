@@ -1,3 +1,5 @@
+import AlertBanner from "../../components/ui/AlertBanner";
+import Button from "../../components/ui/Button";
 import { useEffect, useRef, useState } from "react";
 import { apiGet, apiSend } from "../../lib/api";
 import PaginationControls from "../../components/ui/PaginationControls";
@@ -15,7 +17,7 @@ export default function InventoryExpiry({ product, onClose, businessId, revision
   const [days, setDays] = useState(30);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [version, setVersion] = useState(0);
@@ -42,12 +44,13 @@ export default function InventoryExpiry({ product, onClose, businessId, revision
           return;
         }
         setResult(data);
-        setError("");
+        setError(false);
         setLoading(false);
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setError(err.message);
+        console.error("Could not load expiry dates.", err);
+        setError(true);
         setLoading(false);
       });
     return () => controller.abort();
@@ -112,7 +115,7 @@ export default function InventoryExpiry({ product, onClose, businessId, revision
           </select>
         </label>
       </div>
-      {error && <p role="alert">{error} <button type="button" className="link-button" onClick={reload}>Retry loading</button></p>}
+      {error && <AlertBanner variant="error" action={<Button variant="outline" size="sm" onClick={reload}>Try again</Button>}>Could not load expiry dates.</AlertBanner>}
       {saveError && <p role="alert">{saveError}</p>}
       <div aria-busy={loading}>
         {loading && <p role="status">Loading batches…</p>}

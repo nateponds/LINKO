@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 import "./DecisionStrip.css";
 
-export default function DecisionStrip({ label, items, loading = false, error = null }) {
+export default function DecisionStrip({ label, items, loading = false, error = null, errorLabel = "Could not load this section." }) {
   if (error) {
-    return <p className="decision-strip-error">Could not load decisions: {error}</p>;
+    return <p className="decision-strip-error" role="alert">{errorLabel}</p>;
   }
 
   return (

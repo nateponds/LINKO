@@ -10,6 +10,7 @@ import { peso, shortDate } from "../../lib/format";
 import {
   returnTriggeredFromHistory,
   isReturning,
+  isTerminalStatus,
   ONE_TAP_REMARKS,
   FAIL_REASONS,
 } from "../../lib/statusWorkflow";
@@ -17,7 +18,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { ACTION_ACCESS, ROUTE_ACCESS } from "../../auth/roleAccess";
 import { apiGet, apiSend } from "../../lib/api";
 import { LogisticsNotice } from "./LogisticsStates";
-import { nextStatusesForRole, trackingActionLabel } from "./workflowHints";
+import { courierActionCue, nextStatusesForRole, trackingActionLabel } from "./workflowHints";
 import { ParcelDetailSkeleton } from "../../components/ui/pageSkeletons";
 import "./logistics.css";
 
@@ -256,7 +257,8 @@ export default function ParcelDetailPage() {
           <LogisticsNotice message="We couldn't find a parcel with that number." />
         ) : error ? (
           <LogisticsNotice
-            message={`Could not load parcel #${parcelId}: ${error}`}
+            message={`Could not load parcel #${parcelId}.`}
+            error={error}
             onRetry={() => setReloadToken((token) => token + 1)}
           />
         ) : (
@@ -459,7 +461,11 @@ export default function ParcelDetailPage() {
                       </button>
                     </>
                   ) : (
-                    <p className="form-note">No status updates are available. If this parcel is unfinished, ask a logistics coordinator to review it.</p>
+                    <p className="form-note">
+                      {isTerminalStatus(parcel.current_status)
+                        ? courierActionCue(parcel.current_status, returnTriggered)
+                        : "No status updates are available. If this parcel is unfinished, ask a logistics coordinator to review it."}
+                    </p>
                   )}
                 </div>
               )}

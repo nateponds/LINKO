@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import Button from "../../components/ui/Button";
 
 export function LogisticsPlaceholder({ label }) {
@@ -10,9 +11,12 @@ export function LogisticsPlaceholder({ label }) {
   );
 }
 
-export function LogisticsNotice({ message, onRetry, retryLabel = "Try again" }) {
+export function LogisticsNotice({ message, onRetry, retryLabel = "Try again", error }) {
+  useEffect(() => {
+    if (error) console.error(message, error);
+  }, [error, message]);
   return (
-    <div className="page-empty logistics-notice">
+    <div className="page-empty logistics-notice" role={error ? "alert" : undefined}>
       <p>{message}</p>
       {onRetry ? (
         <Button variant="primary" size="sm" onClick={onRetry}>

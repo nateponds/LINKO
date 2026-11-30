@@ -1,3 +1,5 @@
+import AlertBanner from "../../components/ui/AlertBanner";
+import Button from "../../components/ui/Button";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Search } from "lucide-react";
@@ -21,7 +23,8 @@ function MarketplaceResults({ ProductCardComponent, SupplierCardComponent, onOpe
   const [productPagination, setProductPagination] = useState({ page: productList.page, limit: productList.limit, total_items: 0, total_pages: 0 });
   const [supplierPagination, setSupplierPagination] = useState({ page: supplierList.page, limit: supplierList.limit, total_items: 0, total_pages: 0 });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   // Modal-only URL changes should keep the result cards and their focus targets mounted.
   const clampPage = useEffectEvent((prefix, page) => {
@@ -32,36 +35,35 @@ function MarketplaceResults({ ProductCardComponent, SupplierCardComponent, onOpe
 
   useEffect(() => {
     if (!category) return undefined;
-    let cancelled = false;
+    const controller = new AbortController();
     async function loadCategory() {
       try {
-        const categories = await apiGet("/api/categories/options");
-        if (cancelled) return;
+        const categories = await apiGet("/api/categories/options", { signal: controller.signal });
+        if (controller.signal.aborted) return;
         const match = (Array.isArray(categories) ? categories : []).find((item) => item.category_name === category);
         setResolvedCategory({ name: category, id: match?.category_id });
-      } catch {
-        if (!cancelled) setResolvedCategory({ name: category, id: undefined });
+      } catch (error) {
+        if (!controller.signal.aborted && error.name !== "AbortError") setResolvedCategory({ name: category, id: undefined });
       }
     }
     loadCategory();
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [category]);
 
   useEffect(() => {
     if (!categoryReady || !q) return undefined;
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     async function load() {
       let clamped = false;
       setLoading(true);
-      setError(null);
+      setError(false);
       try {
         const [productPage, supplierPage] = await Promise.all([
-          apiGet(apiPath("/api/products", { q, page: productList.page, limit: productList.limit, category_id: categoryId })),
-          apiGet(apiPath("/api/suppliers", { q, page: supplierList.page, limit: supplierList.limit, category_id: categoryId })),
+          apiGet(apiPath("/api/products", { q, page: productList.page, limit: productList.limit, category_id: categoryId }), { signal }),
+          apiGet(apiPath("/api/suppliers", { q, page: supplierList.page, limit: supplierList.limit, category_id: categoryId }), { signal }),
         ]);
-        if (cancelled) return;
+        if (signal.aborted) return;
         const nextProducts = normalizePage(productPage);
         const nextSuppliers = normalizePage(supplierPage);
         if (shouldClampPage(nextProducts.pagination)) {
@@ -79,16 +81,14 @@ function MarketplaceResults({ ProductCardComponent, SupplierCardComponent, onOpe
         setSuppliers(nextSuppliers.items);
         setSupplierPagination(nextSuppliers.pagination);
       } catch (err) {
-        if (!cancelled) setError(err.message);
+        if (!signal.aborted && err.name !== "AbortError") setError(true);
       } finally {
-        if (!cancelled && !clamped) setLoading(false);
+        if (!signal.aborted && !clamped) setLoading(false);
       }
     }
     load();
-    return () => {
-      cancelled = true;
-    };
-  }, [categoryId, categoryReady, productList.limit, productList.page, q, supplierList.limit, supplierList.page]);
+    return () => controller.abort();
+  }, [attempt, categoryId, categoryReady, productList.limit, productList.page, q, supplierList.limit, supplierList.page]);
 
   function changeList(prefix, changes) {
     setSearchParams(updateListUrlState(searchParams, changes, { prefix }));
@@ -112,7 +112,7 @@ function MarketplaceResults({ ProductCardComponent, SupplierCardComponent, onOpe
       </div>
 
       {loading && <p className="grid-empty">Searching products and suppliers…</p>}
-      {error && <p className="grid-empty" role="alert">Could not load search results: {error}</p>}
+      {error && <AlertBanner variant="error" action={<Button variant="outline" size="sm" onClick={() => setAttempt((previous) => previous + 1)}>Try again</Button>}>Could not load search results.</AlertBanner>}
       {bothEmpty && (
         <div className="marketplace-results__empty">
           <Search size={28} aria-hidden="true" />
