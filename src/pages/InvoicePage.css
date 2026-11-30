@@ -51,7 +51,6 @@
     font-size: 14px;
     color: var(--navy-deep);
     padding: 8px 12px;
-    margin-left: -12px;
     border-radius: 8px;
     transition: background 0.15s ease;
   }

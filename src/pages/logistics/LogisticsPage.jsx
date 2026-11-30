@@ -1,3 +1,4 @@
+import Badge from "../../components/ui/Badge";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Settings } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
@@ -367,7 +368,7 @@ export default function LogisticsPage() {
             )}
             {courierIdFilter && (
               <span className="parcel-active-filter">
-                Courier: <strong>{activeCourier?.full_name ?? `Courier #${courierIdFilter}`}</strong>
+                Courier: <strong>{activeCourier?.full_name ?? "-"}</strong>
               </span>
             )}
           </div>
@@ -414,7 +415,7 @@ export default function LogisticsPage() {
                             {
                               key: "parcel",
                               className: "parcel-identity",
-                              content: <>{parcel.parcel_id}<small><span className="sr-only">Estimated delivery </span>{shortDate(parcel.estimated_delivery_date)}</small></>,
+                              content: <>{parcel.parcel_id}<small>Estimated delivery {shortDate(parcel.estimated_delivery_date)}</small></>,
                             },
                             {
                               key: "route",
@@ -424,7 +425,7 @@ export default function LogisticsPage() {
                                 <span><small>To</small> {parcel.receiver.business_name}</span>
                               </>,
                             },
-                            { key: "status", className: "parcel-progress", content: <span className={`status ${statusClass(parcel.current_status)}`}>{parcel.current_status ?? "-"}</span> },
+                            { key: "status", className: "parcel-progress", content: <Badge className={`status ${statusClass(parcel.current_status)}`}>{parcel.current_status ?? "-"}</Badge> },
                             {
                               key: "actions",
                               className: "parcel-actions",

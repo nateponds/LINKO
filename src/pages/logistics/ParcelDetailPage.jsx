@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import AppLayout from "../../layouts/AppLayout";
 import TrackingTimeline from "../../features/logistics/TrackingTimeline";
 import SupportModal from "../../components/ui/SupportModal";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import { ParcelRouteMap } from "../../components/ui/MapPicker";
-import { peso, shortDate, statusClass } from "../../lib/format";
+import { peso, shortDate } from "../../lib/format";
 import {
   returnTriggeredFromHistory,
   isReturning,
@@ -14,7 +14,7 @@ import {
   FAIL_REASONS,
 } from "../../lib/statusWorkflow";
 import { useAuth } from "../../auth/AuthProvider";
-import { ACTION_ACCESS } from "../../auth/roleAccess";
+import { ACTION_ACCESS, ROUTE_ACCESS } from "../../auth/roleAccess";
 import { apiGet, apiSend } from "../../lib/api";
 import { LogisticsNotice } from "./LogisticsStates";
 import { nextStatusesForRole } from "./workflowHints";
@@ -40,6 +40,7 @@ function courierSelection(parcel) {
 
 export default function ParcelDetailPage() {
   const { parcelId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
 
   const [reloadToken, setReloadToken] = useState(0);
@@ -139,12 +140,19 @@ export default function ParcelDetailPage() {
   // Return-leg red cue: return triggered and not yet back at the sender.
   const returning = isReturning(parcel?.current_status, returnTriggered);
   const lastScan = parcel?.tracking_history?.at(-1);
-  const branchLabel = parcel?.latest_branch_id
-    ? (lastScan?.branch_name ?? `Branch #${parcel.latest_branch_id}`)
-    : "No branch assigned";
+  const branchLabel = parcel?.latest_branch_id ? (lastScan?.branch_name ?? "-") : "Unassigned";
   const courierLabel = parcel?.latest_courier_id
-    ? (lastScan?.courier_name ?? `Courier #${parcel.latest_courier_id}`)
-    : "No courier assigned";
+    ? (lastScan?.courier_name ?? "-")
+    : "Unassigned";
+
+  function goBack() {
+    if (location.key === "default") {
+      const courierList = !canUpdateAssignment && hasAnyRole(ROUTE_ACCESS["/courier"]);
+      navigate(courierList ? "/courier" : "/logistics", { replace: true });
+    } else {
+      navigate(-1);
+    }
+  }
 
   // Validate first so an invalid update never opens a confirmation dialog.
   function handleTrackingSubmit() {
@@ -233,7 +241,7 @@ export default function ParcelDetailPage() {
     <AppLayout>
       <div className="logistics-page parcel-detail">
         <div className="parcel-subbar">
-          <button className="back-btn" onClick={() => navigate(-1)}>
+          <button type="button" className="back-btn" onClick={goBack}>
             <ArrowLeft size={15} /> Back
           </button>
           <div className="parcel-subbar-right">
@@ -277,14 +285,14 @@ export default function ParcelDetailPage() {
                   <span className="field-label">Service Tier</span>
                   <span className="field-value">{parcel.tier.tier_name} ({parcel.tier.estimated_days}d)</span>
                   <span className="field-label">Weight</span>
-                  <span className="field-value">{parcel.weight_kg} kg</span>
+                  <span className="field-value">{parcel.weight_kg == null ? "-" : `${parcel.weight_kg} kg`}</span>
                   <span className="field-label">Dimensions</span>
                   <span className="field-value">{parcel.dimensions ?? "-"}</span>
                   <span className="field-label">Distance</span>
                   <span className="field-value">
                     {parcel.total_distance_km != null ? `${parcel.total_distance_km} km` : "-"}
                   </span>
-                  <span className="field-label">Promised ETA</span>
+                  <span className="field-label">Estimated delivery</span>
                   <span className="field-value">{shortDate(parcel.estimated_delivery_date)}</span>
                 </div>
               </div>
@@ -326,9 +334,6 @@ export default function ParcelDetailPage() {
                   {returning ? "Returning to sender - this parcel is" : "This parcel is"}
                 </span>
                 <h1 className="status-title">{parcel.current_status ?? "Unknown"}</h1>
-                <span className={`status ${statusClass(parcel.current_status)}`}>
-                  {parcel.current_status ?? "-"}
-                </span>
               </div>
 
               <div className="parcel-route-summary">
