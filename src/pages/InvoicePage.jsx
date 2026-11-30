@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowLeftRight, FileText, RotateCcw } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
+import { invoiceTotals } from "../features/invoices/invoiceTotals";
 import { apiGet } from "../lib/api";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
@@ -141,6 +142,8 @@ export default function InvoicePage() {
   const [invoice, setInvoice] = useState(null);
   const [loadingInvoice, setLoadingInvoice] = useState(false);
   const [errorInvoice, setErrorInvoice] = useState(null);
+  const items = invoice?.items ?? [];
+  const totals = invoice ? invoiceTotals(invoice) : null;
 
   useEffect(() => {
     return () => window.clearTimeout(searchTimerRef.current);
@@ -362,17 +365,21 @@ export default function InvoicePage() {
                   </span>
                 </div>
                 <div className="party-block">
-                  <span className="field-label">Invoice Total</span>
-                  <span className="field-value invoice-total">
-                    {peso(invoice?.total)}
-                  </span>
-                </div>
-                <div className="party-block">
                   <span className="field-label">Item Quantity</span>
                   <span className="field-value muted">
                     {itemQuantity(invoice)} units
                   </span>
                 </div>
+                {totals && (
+                  <dl className="invoice-breakdown">
+                    <div><dt>Merchandise subtotal</dt><dd>{peso(totals.merchandiseSubtotal)}</dd></div>
+                    <div><dt>Delivery fee</dt><dd>{peso(totals.deliveryFee)}</dd></div>
+                    {totals.adjustment < 0 && (
+                      <div><dt>Adjustment</dt><dd>{peso(totals.adjustment)}</dd></div>
+                    )}
+                    <div className="invoice-total"><dt>Invoice total</dt><dd>{peso(totals.total)}</dd></div>
+                  </dl>
+                )}
               </div>
             </aside>
 
@@ -426,21 +433,21 @@ export default function InvoicePage() {
                 <table className="invoice-items-table">
                   <thead>
                     <tr>
-                      <th>Product</th>
-                      <th>SKU</th>
-                      <th>Qty</th>
-                      <th>Unit</th>
-                      <th>Total</th>
+                      <th scope="col">Product</th>
+                      <th scope="col" className="invoice-item-extra">SKU</th>
+                      <th scope="col" className="invoice-item-quantity">Qty</th>
+                      <th scope="col" className="invoice-item-extra">Unit</th>
+                      <th scope="col" className="invoice-item-total">Total</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(invoice?.items ?? []).map((item) => (
+                    {items.map((item) => (
                       <tr key={`${item.product_id}-${item.sku}`}>
                         <td>{item.product_name ?? "-"}</td>
-                        <td>{item.sku ?? "-"}</td>
-                        <td>{item.quantity ?? "-"}</td>
-                        <td>{peso(item.unit_price_snapshot)}</td>
-                        <td>{peso(item.line_total)}</td>
+                        <td className="invoice-item-extra">{item.sku ?? "-"}</td>
+                        <td className="invoice-item-quantity">{item.quantity ?? "-"}</td>
+                        <td className="invoice-item-extra">{peso(item.unit_price_snapshot)}</td>
+                        <td className="invoice-item-total">{peso(item.line_total)}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -270,9 +270,31 @@
     color: var(--text-muted);
   }
 
-  .invoice-total {
-    font-size: 20px;
-    font-weight: 800;
+  .invoice-breakdown {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    font-size: 14px;
+  }
+
+  .invoice-breakdown > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .invoice-breakdown dd {
+    margin: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .invoice-breakdown .invoice-total {
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    font-size: 16px;
+    font-weight: 700;
     color: var(--navy-deep);
   }
 
@@ -533,8 +555,24 @@
       flex: 1;
       min-width: 0;
     }
-    .invoice-items {
-      overflow-x: auto;
+    .invoice-items-table {
+      table-layout: fixed;
+    }
+    .invoice-items-table .invoice-item-extra {
+      display: none;
+    }
+    .invoice-items-table th,
+    .invoice-items-table td {
+      padding: 8px 4px;
+      overflow-wrap: anywhere;
+    }
+    .invoice-items-table .invoice-item-quantity {
+      width: 16%;
+      text-align: center;
+    }
+    .invoice-items-table .invoice-item-total {
+      width: 37%;
+      text-align: right;
     }
   }
 }
