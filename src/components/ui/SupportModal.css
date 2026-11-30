@@ -1,3 +1,8 @@
+/* Support opens from other dialogs (order tracking), so it sits on the confirm layer. */
+.ui-modal-backdrop.support-modal-backdrop {
+  z-index: var(--z-confirm);
+}
+
 .ui-modal.support-modal-box {
   max-width: 420px;
 }

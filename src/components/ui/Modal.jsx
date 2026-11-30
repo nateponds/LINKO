@@ -12,6 +12,7 @@ export default function Modal({
   children,
   footer,
   className = "",
+  backdropClassName = "",
   initialFocusRef,
   "aria-describedby": describedBy,
 }) {
@@ -36,7 +37,7 @@ export default function Modal({
 
   return (
     <div
-      className="ui-modal-backdrop"
+      className={`ui-modal-backdrop ${backdropClassName}`.trim()}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose?.();
       }}

@@ -2,6 +2,16 @@ const dialogs = new Map();
 let currentMarker;
 let currentIndex;
 let popping = false;
+// History entries outlive a page load, so prefix the counter with a per-load
+// token to keep ids from colliding with markers left by an earlier load.
+// A counter also avoids crypto.randomUUID, which is missing on insecure origins.
+const loadToken = Date.now().toString(36);
+let dialogCount = 0;
+
+export function nextDialogId() {
+  dialogCount += 1;
+  return `${loadToken}-${dialogCount}`;
+}
 
 function readHistory(state = window.history.state) {
   currentMarker = state?.linkoDialog;
@@ -51,7 +61,7 @@ function handlePopState(event) {
 
 export function registerDialogHistory(close) {
   window.addEventListener("popstate", handlePopState);
-  const id = window.crypto.randomUUID();
+  const id = nextDialogId();
   dialogs.set(id, { id, close, url: window.location.href, pushed: false });
   // Coalesce Strict Mode effect replay and multiple dialogs closing together.
   queueMicrotask(syncHistory);

@@ -13,6 +13,7 @@ export default function SupportModal({ open, onClose }) {
       onClose={onClose}
       size="sm"
       className="support-modal-box"
+      backdropClassName="support-modal-backdrop"
       footer={<Button onClick={onClose}>Close</Button>}
     >
       <div className="support-icon-wrapper">
