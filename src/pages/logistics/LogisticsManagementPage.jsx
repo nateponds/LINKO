@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import AppLayout from "../../layouts/AppLayout";
+import AlertBanner from "../../components/ui/AlertBanner";
 import Button from "../../components/ui/Button";
 import BranchFields from "../../features/logistics/BranchFields";
-import { EMPTY_BRANCH, branchProblems, branchPayload } from "../../features/logistics/branchForm";
+import { EMPTY_BRANCH, branchFieldErrors, branchProblems, branchPayload, fieldErrorsFromApi } from "../../features/logistics/branchForm";
+import { formatEstimatedDays } from "../../features/logistics/tierFormatting";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import PaginationControls from "../../components/ui/PaginationControls";
 import SearchField from "../../components/ui/SearchField";
@@ -35,6 +37,8 @@ function problemText(problems) {
   return problems.join(" ");
 }
 
+// Backend 400s for branch contact/postal name the offending field; surface
+// them on the field itself instead of only the generic banner (issue #88).
 function useDebouncedListSearch({ q, update }) {
   const [draft, setDraft] = useState({ query: q, value: q });
   if (draft.query !== q) setDraft({ query: q, value: q });
@@ -111,6 +115,8 @@ export default function LogisticsManagementPage() {
   const [newBranch, setNewBranch] = useState(EMPTY_BRANCH);
   const [branchError, setBranchError] = useState(null);
   const [branchErrorScope, setBranchErrorScope] = useState(null);
+  const [createFieldErrors, setCreateFieldErrors] = useState({});
+  const [editFieldErrors, setEditFieldErrors] = useState({});
   const [submittingBranch, setSubmittingBranch] = useState(false);
   const [editingBranchId, setEditingBranchId] = useState(null);
   const [branchForm, setBranchForm] = useState(EMPTY_BRANCH);
@@ -123,10 +129,19 @@ export default function LogisticsManagementPage() {
   const [editingTierId, setEditingTierId] = useState(null);
   const [editForm, setEditForm] = useState(EMPTY_TIER);
   const [submittingTier, setSubmittingTier] = useState(false);
+  const [tierSaved, setTierSaved] = useState(false);
+  const tierCardRefs = useRef({});
+  const estimatedDaysHintId = useId();
   const [confirm, setConfirm] = useState(null);
 
   useClampListPage(branchesList, branchesResource.pagination);
   useClampListPage(couriersList, couriersResource.pagination);
+
+  useEffect(() => {
+    if (!tierSaved) return undefined;
+    const timer = window.setTimeout(() => setTierSaved(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [tierSaved]);
 
   function reportBranchError(scope, message) {
     setBranchError(message);
@@ -195,19 +210,32 @@ export default function LogisticsManagementPage() {
   async function handleAddBranch(event) {
     event.preventDefault();
     const problems = branchProblems(newBranch);
-    if (problems.length) {
-      reportBranchError("create", problemText(problems));
+    const fieldErrors = branchFieldErrors(newBranch);
+    if (problems.length || Object.keys(fieldErrors).length) {
+      setCreateFieldErrors(fieldErrors);
+      if (problems.length) {
+        reportBranchError("create", problemText(problems));
+      } else {
+        setBranchError(null);
+        setBranchErrorScope(null);
+      }
       return;
     }
     setSubmittingBranch(true);
     setBranchError(null);
+    setCreateFieldErrors({});
     try {
       await apiSend("/api/branches", { body: branchPayload(newBranch) });
       setNewBranch(EMPTY_BRANCH);
       branchesResource.reload();
       void reloadBranchOptions();
     } catch (error) {
-      reportBranchError("create", error.message);
+      const apiFieldErrors = fieldErrorsFromApi(error.message);
+      if (Object.keys(apiFieldErrors).length) {
+        setCreateFieldErrors(apiFieldErrors);
+      } else {
+        reportBranchError("create", error.message);
+      }
     } finally {
       setSubmittingBranch(false);
     }
@@ -216,6 +244,7 @@ export default function LogisticsManagementPage() {
   function startEditingBranch(branch) {
     setBranchError(null);
     setBranchErrorScope(null);
+    setEditFieldErrors({});
     setEditingBranchId(branch.branch_id);
     setBranchForm({
       branch_name: branch.branch_name ?? "",
@@ -233,12 +262,20 @@ export default function LogisticsManagementPage() {
   async function handleEditBranchSubmit(event) {
     event.preventDefault();
     const problems = branchProblems(branchForm);
-    if (problems.length) {
-      reportBranchError("edit", problemText(problems));
+    const fieldErrors = branchFieldErrors(branchForm);
+    if (problems.length || Object.keys(fieldErrors).length) {
+      setEditFieldErrors(fieldErrors);
+      if (problems.length) {
+        reportBranchError("edit", problemText(problems));
+      } else {
+        setBranchError(null);
+        setBranchErrorScope(null);
+      }
       return;
     }
     setSubmittingBranch(true);
     setBranchError(null);
+    setEditFieldErrors({});
     try {
       await apiSend(`/api/branches/${editingBranchId}`, {
         method: "PATCH",
@@ -248,7 +285,12 @@ export default function LogisticsManagementPage() {
       branchesResource.reload();
       void reloadBranchOptions();
     } catch (error) {
-      reportBranchError("edit", error.message);
+      const apiFieldErrors = fieldErrorsFromApi(error.message);
+      if (Object.keys(apiFieldErrors).length) {
+        setEditFieldErrors(apiFieldErrors);
+      } else {
+        reportBranchError("edit", error.message);
+      }
     } finally {
       setSubmittingBranch(false);
     }
@@ -383,11 +425,16 @@ export default function LogisticsManagementPage() {
       return;
     }
     try {
-      await apiSend(`/api/service-tiers/${editingTierId}`, {
+      const tierId = editingTierId;
+      await apiSend(`/api/service-tiers/${tierId}`, {
         method: "PUT",
         body: { tier_name: editForm.tier_name, base_fee: baseFee, base_rate_per_kg: baseRate, rate_per_km: rateKm, estimated_days: estDays },
       });
       setEditingTierId(null);
+      setTierSaved(true);
+      // The tier card (li) persists across the editor swap, so focus it right
+      // away - no pending-focus state that could leak into a later list change.
+      tierCardRefs.current[tierId]?.focus();
       void reloadTiers();
     } catch (error) {
       setTierFormError(error.message);
@@ -410,7 +457,7 @@ export default function LogisticsManagementPage() {
           <section className="management-section">
             <h2>Branches</h2>
             <form className="logistics-form-card management-form" onSubmit={handleAddBranch} noValidate>
-              <BranchFields form={newBranch} invalid={branchErrorScope === "create"} onChange={(patch) => setNewBranch((current) => ({ ...current, ...patch }))} />
+              <BranchFields form={newBranch} errors={createFieldErrors} onChange={(patch) => setNewBranch((current) => ({ ...current, ...patch }))} />
               {branchErrorScope === "create" && branchError ? <p className="logistics-form-error" role="alert">{branchError}</p> : null}
               <Button type="submit" variant="primary" size="md" disabled={submittingBranch}><Plus size={16} /> {submittingBranch && !editingBranchId ? "Adding…" : "Add Branch"}</Button>
             </form>
@@ -430,11 +477,11 @@ export default function LogisticsManagementPage() {
                         {editing ? (
                           <form className="logistics-edit-form" onSubmit={handleEditBranchSubmit} noValidate>
                             <p className="management-editing-label">Editing {branch.branch_name}</p>
-                            <BranchFields form={branchForm} invalid={branchErrorScope === "edit"} onChange={(patch) => setBranchForm((current) => ({ ...current, ...patch }))} />
+                            <BranchFields form={branchForm} errors={editFieldErrors} onChange={(patch) => setBranchForm((current) => ({ ...current, ...patch }))} />
                             {branchErrorScope === "edit" && branchError ? <p className="logistics-form-error" role="alert">{branchError}</p> : null}
                             <div className="logistics-edit-actions">
                               <button type="submit" className="logistics-save-btn" disabled={submittingBranch} aria-label="Save branch"><Check size={16} /></button>
-                              <button type="button" className="logistics-edit-btn" disabled={submittingBranch} onClick={() => { setEditingBranchId(null); setBranchErrorScope(null); setBranchError(null); }} aria-label="Cancel editing branch"><X size={16} /></button>
+                              <button type="button" className="logistics-edit-btn" disabled={submittingBranch} onClick={() => { setEditingBranchId(null); setBranchErrorScope(null); setBranchError(null); setEditFieldErrors({}); }} aria-label="Cancel editing branch"><X size={16} /></button>
                             </div>
                           </form>
                         ) : (
@@ -519,22 +566,47 @@ export default function LogisticsManagementPage() {
 
           <section className="management-section management-tiers">
             <h2>Service Tiers</h2>
+            {tierSaved ? <AlertBanner variant="success" role="status">Service tier saved.</AlertBanner> : null}
             {tiersLoading && serviceTiers.length === 0 ? <ListRowsSkeleton rows={3} label="Loading service tiers" /> : (
               <>
                 {tierLoadError ? <LogisticsNotice message="Could not load service tiers." error={tierLoadError} onRetry={reloadTiers} /> : null}
                 {serviceTiers.length === 0 && !tierLoadError ? <LogisticsNotice message="No service tiers yet." /> : serviceTiers.length > 0 ? (
               <ul className="logistics-list management-tier-list">
                 {serviceTiers.map((tier) => (
-                  <li key={tier.tier_id} className={`logistics-list-row management-row${editingTierId === tier.tier_id ? " is-editing" : ""}`} aria-current={editingTierId === tier.tier_id ? "true" : undefined}>
+                  <li
+                    key={tier.tier_id}
+                    ref={(el) => { tierCardRefs.current[tier.tier_id] = el; }}
+                    tabIndex={-1}
+                    className={`logistics-list-row management-row${editingTierId === tier.tier_id ? " is-editing" : ""}`}
+                    aria-current={editingTierId === tier.tier_id ? "true" : undefined}
+                  >
                     {editingTierId === tier.tier_id ? (
                       <form className="logistics-edit-form" onSubmit={handleEditTierSubmit} noValidate>
                         <p className="management-editing-label">Editing this service tier</p>
-                        <input aria-label="Tier name" required value={editForm.tier_name} onChange={(event) => setEditForm({ ...editForm, tier_name: event.target.value })} />
+                        <label className="management-field">
+                          <span className="management-field-label">Tier name</span>
+                          <input required value={editForm.tier_name} onChange={(event) => setEditForm({ ...editForm, tier_name: event.target.value })} />
+                        </label>
                         <div className="management-coordinate-grid">
-                          <input aria-label="Base fee" type="number" step="0.01" required value={editForm.base_fee} onChange={(event) => setEditForm({ ...editForm, base_fee: event.target.value })} />
-                          <input aria-label="Rate per kilogram" type="number" step="0.01" required value={editForm.base_rate_per_kg} onChange={(event) => setEditForm({ ...editForm, base_rate_per_kg: event.target.value })} />
-                          <input aria-label="Rate per kilometre" type="number" step="0.01" required value={editForm.rate_per_km} onChange={(event) => setEditForm({ ...editForm, rate_per_km: event.target.value })} />
-                          <input aria-label="Estimated days" type="number" required value={editForm.estimated_days} onChange={(event) => setEditForm({ ...editForm, estimated_days: event.target.value })} />
+                          <label className="management-field">
+                            <span className="management-field-label">Base fee (₱)</span>
+                            <input type="number" step="0.01" required value={editForm.base_fee} onChange={(event) => setEditForm({ ...editForm, base_fee: event.target.value })} />
+                          </label>
+                          <label className="management-field">
+                            <span className="management-field-label">Rate per kg (₱)</span>
+                            <input type="number" step="0.01" required value={editForm.base_rate_per_kg} onChange={(event) => setEditForm({ ...editForm, base_rate_per_kg: event.target.value })} />
+                          </label>
+                          <label className="management-field">
+                            <span className="management-field-label">Rate per km (₱)</span>
+                            <input type="number" step="0.01" required value={editForm.rate_per_km} onChange={(event) => setEditForm({ ...editForm, rate_per_km: event.target.value })} />
+                          </label>
+                          <div className="management-field">
+                            <label>
+                              <span className="management-field-label">Estimated days</span>
+                              <input type="number" required value={editForm.estimated_days} aria-describedby={String(editForm.estimated_days).trim() !== "" ? estimatedDaysHintId : undefined} onChange={(event) => setEditForm({ ...editForm, estimated_days: event.target.value })} />
+                            </label>
+                            {String(editForm.estimated_days).trim() !== "" ? <span className="management-field-hint" id={estimatedDaysHintId}>{formatEstimatedDays(editForm.estimated_days)}</span> : null}
+                          </div>
                         </div>
                         {tierFormError ? <p className="logistics-form-error" role="alert">{tierFormError}</p> : null}
                         <div className="logistics-edit-actions">
@@ -550,7 +622,7 @@ export default function LogisticsManagementPage() {
                             <span>Base fee: ₱{Number(tier.base_fee).toFixed(2)}</span>
                             <span>Rate / kg: ₱{Number(tier.base_rate_per_kg).toFixed(2)}</span>
                             <span>Rate / km: ₱{Number(tier.rate_per_km).toFixed(2)}</span>
-                            <span>Estimated: {tier.estimated_days} days</span>
+                            <span>Estimated: {formatEstimatedDays(tier.estimated_days)}</span>
                           </div>
                         </div>
                         {hasAnyRole(ACTION_ACCESS.editServiceTier) ? (
