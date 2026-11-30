@@ -159,6 +159,16 @@ export default function SupplierProfilePage() {
     [products],
   );
 
+  const searchingCategories = activeTab === "categories";
+  const searchLabel = searchingCategories ? "Search categories" : "Search products";
+  const searchInput = searchingCategories ? categorySearchInput : productSearchInput;
+  const setSearchInput = searchingCategories ? setCategorySearchInput : setProductSearchInput;
+
+  function applySearch(query) {
+    const prefix = searchingCategories ? "category" : "product";
+    setSearchParams(updateListUrlState(searchParams, { q: query }, { prefix }), { replace: true });
+  }
+
   function switchTab(tab) {
     setActiveTab(tab);
     setSelectedCategory(null);
@@ -265,7 +275,7 @@ export default function SupplierProfilePage() {
 
   return (
     <AppLayout>
-      <div className={`supplier-profile-page${activeTab === "products" ? " supplier-profile-page--products" : ""}`}>
+      <div className="supplier-profile-page">
         <section className="profile-bar">
           <div className="profile-info">
             <WholesalerAvatar name={supplier?.business_name} className="supplier-profile-avatar" />
@@ -292,31 +302,32 @@ export default function SupplierProfilePage() {
         </section>
 
         <div className="supplier-profile-tools">
-        {activeTab === "products" && (
+          <nav className="tab-nav" aria-label="Supplier sections">
+            {["shop", "products", "categories"].map((tab) => (
+              <button
+                key={tab}
+                className={`tab-btn${activeTab === tab ? " active" : ""}`}
+                onClick={() => switchTab(tab)}
+              >
+                {tab.charAt(0).toUpperCase() + tab.slice(1)}
+              </button>
+            ))}
+          </nav>
           <SearchField
-            className="supplier-list-search supplier-product-search"
-            value={productSearchInput}
-            onChange={setProductSearchInput}
-            onSubmit={(next) => setSearchParams(updateListUrlState(searchParams, { q: next }, { prefix: "product" }), { replace: true })}
-            onClear={() => {
-              setProductSearchInput("");
-              setSearchParams(updateListUrlState(searchParams, { q: "" }, { prefix: "product" }), { replace: true });
+            compact
+            value={searchInput}
+            onChange={setSearchInput}
+            onSubmit={(query) => {
+              applySearch(query);
+              if (activeTab === "shop") switchTab("products");
             }}
-            label="Search products"
-            placeholder="Search products"
+            onClear={() => {
+              setSearchInput("");
+              applySearch("");
+            }}
+            label={searchLabel}
+            placeholder={searchLabel}
           />
-        )}
-        <nav className="tab-nav" aria-label="Supplier sections">
-          {["shop", "products", "categories"].map((tab) => (
-            <button
-              key={tab}
-              className={`tab-btn${activeTab === tab ? " active" : ""}`}
-              onClick={() => switchTab(tab)}
-            >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </button>
-          ))}
-        </nav>
         </div>
 
         {activeTab === "shop" && (
@@ -535,7 +546,6 @@ export default function SupplierProfilePage() {
               ))}
             </section>
           ))}
-        {activeTab === "categories" && <label className="supplier-list-search">Search categories<input value={categorySearchInput} onChange={(event) => setCategorySearchInput(event.target.value)} /></label>}
         {activeTab === "categories" && categoryError && <p className="grid-empty" role="alert">Could not load categories: {categoryError}</p>}
         {activeTab === "categories" && <PaginationControls pagination={categoryPagination} disabled={categoriesFetching} onPageChange={(nextPage) => setSearchParams(updateListUrlState(searchParams, { page: nextPage }, { prefix: "category" }))} onLimitChange={(nextLimit) => setSearchParams(updateListUrlState(searchParams, { limit: nextLimit }, { prefix: "category" }))} ariaLabel="Supplier categories pagination" className="supplier-profile-pagination" />}
 

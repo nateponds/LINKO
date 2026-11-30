@@ -96,8 +96,8 @@ function SupplierGrid() {
           onChange={(value) => setDraft({ q, value, edited: true })}
           onSubmit={submitSearch}
           onClear={() => submitSearch("")}
-          label="Search suppliers"
-          placeholder="Search suppliers"
+          label="Filter wholesalers"
+          placeholder="Filter by name or place"
         />
         {hasFilters && (
           <div className="grid-filter-bar">

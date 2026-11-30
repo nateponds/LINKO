@@ -106,28 +106,10 @@
     color: var(--navy-deep);
   }
 
-  .invoice-list-actions,
-  .invoice-list-search {
+  .invoice-list-actions {
     display: flex;
     align-items: center;
     gap: 10px;
-  }
-
-  .invoice-list-search {
-    min-width: min(300px, 50vw);
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: white;
-    color: var(--text-muted);
-  }
-
-  .invoice-list-search input {
-    width: 100%;
-    min-width: 0;
-    border: 0;
-    outline: 0;
-    font: inherit;
   }
 
   .clear-list-filters {
@@ -543,16 +525,6 @@
     }
     .invoice-list-actions {
       width: 100%;
-      min-width: 0;
-    }
-    .invoice-list-search {
-      display: grid;
-      flex: 1;
-      width: 100%;
-      min-width: 0;
-    }
-    .invoice-list-search .list-search__input-wrap {
-      flex: 1;
       min-width: 0;
     }
     .invoice-items-table {

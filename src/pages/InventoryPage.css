@@ -37,12 +37,11 @@
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
+    max-width: 100%;
     margin-left: auto;
   }
 
-  /* On narrow desktop windows the toolbar no longer fits beside the title;
-     refuse to shrink so it drops below the title as one clean row instead
-     of wrapping "Add product" under the search. */
+  /* Let the toolbar move below the title before its controls need to wrap. */
   @media (min-width: 641px) {
     .header-toolbar {
       flex: 0 0 auto;

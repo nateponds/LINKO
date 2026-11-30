@@ -220,6 +220,7 @@ export default function InvoicePage() {
               </div>
               <div className="invoice-list-actions">
                 <SearchField
+                  compact
                   className="invoice-list-search"
                   value={search.value}
                   onChange={search.onChange}

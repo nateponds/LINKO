@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Search, X, MapPin, Package, ArrowUpRight, Check, AlertCircle } from "lucide-react";
+import { MapPin, Package, ArrowUpRight, Check, AlertCircle } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import AppLayout from "../../layouts/AppLayout";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -108,11 +108,9 @@ export default function CourierDashboardPage() {
   const [pendingAction, setPendingAction] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [successMessage, setSuccessMessage] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [searchDraft, setSearchDraft] = useState({ query: list.q, value: list.q });
   const [confirm, setConfirm] = useState(null);
   const savingRef = useRef(false);
-  const searchInputRef = useRef(null);
   const query = new URLSearchParams({ page: String(list.page), limit: String(list.limit), assignment });
   if (list.q) query.set("q", list.q);
   const resource = useAssignmentPage(`/api/parcels?${query.toString()}`);
@@ -121,15 +119,10 @@ export default function CourierDashboardPage() {
   const parcels = pageData?.items ?? null;
   const pagination = pageData?.pagination ?? null;
   const counts = pageData?.facets?.assignment_counts ?? { available: 0, active: 0, completed: 0 };
-  const searchVisible = searchOpen || !!list.q;
 
   if (searchDraft.query !== list.q) {
     setSearchDraft({ query: list.q, value: list.q });
   }
-
-  useEffect(() => {
-    if (searchOpen) searchInputRef.current?.focus();
-  }, [searchOpen]);
 
   useEffect(() => {
     return () => window.clearTimeout(searchTimerRef.current);
@@ -151,16 +144,6 @@ export default function CourierDashboardPage() {
   function changeAssignment(value) {
     window.clearTimeout(searchTimerRef.current);
     list.update({ q: searchDraft.value, filters: { assignment: value } });
-  }
-
-  function toggleSearch() {
-    if (searchVisible) {
-      window.clearTimeout(searchTimerRef.current);
-      list.setQuery("");
-      setSearchOpen(false);
-    } else {
-      setSearchOpen(true);
-    }
   }
 
   function handleQuickActionClick(parcel, statusUpdate, remarks) {
@@ -298,27 +281,22 @@ export default function CourierDashboardPage() {
           <select className="courier-view-picker" aria-label="Parcel view" value={assignment} onChange={(event) => changeAssignment(event.target.value)}>
             {ASSIGNMENT_TABS.map((tab) => <option key={tab.value} value={tab.value}>{tab.label} ({counts[tab.value] ?? 0})</option>)}
           </select>
-          <button className="courier-search-toggle" type="button" aria-label={searchVisible ? "Clear and close search" : "Search parcels"} aria-expanded={searchVisible} aria-controls="courier-search" onClick={toggleSearch}>
-            {searchVisible ? <X size={20} aria-hidden="true" /> : <Search size={20} aria-hidden="true" />}
-          </button>
-          <div id="courier-search" className={`courier-search${searchVisible ? " is-open" : ""}`}>
-            <SearchField
-              inputRef={searchInputRef}
-              value={searchDraft.value}
-              onChange={queueSearch}
-              onSubmit={(next) => {
-                window.clearTimeout(searchTimerRef.current);
-                list.setQuery(next);
-              }}
-              onClear={() => {
-                window.clearTimeout(searchTimerRef.current);
-                setSearchDraft({ query: list.q, value: "" });
-                list.setQuery("");
-              }}
-              label="Search parcel number or receiver"
-              placeholder="Parcel no. or receiver"
-            />
-          </div>
+          <SearchField
+            compact
+            value={searchDraft.value}
+            onChange={queueSearch}
+            onSubmit={(next) => {
+              window.clearTimeout(searchTimerRef.current);
+              list.setQuery(next);
+            }}
+            onClear={() => {
+              window.clearTimeout(searchTimerRef.current);
+              setSearchDraft({ query: list.q, value: "" });
+              list.setQuery("");
+            }}
+            label="Parcel number, sender, or receiver"
+            placeholder="Search parcel number, sender, or receiver"
+          />
         </div>
 
         <div className="courier-feedback" role="status">{successMessage && <><Check size={17} aria-hidden="true" />{successMessage}</>}</div>
