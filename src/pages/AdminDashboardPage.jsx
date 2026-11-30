@@ -1,8 +1,8 @@
 import AlertBanner from "../components/ui/AlertBanner";
 import Badge from "../components/ui/Badge";
 import ExpandableTableRow from "../components/ui/ExpandableTableRow";
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
 import Button from "../components/ui/Button";
 import DecisionStrip from "../components/DecisionStrip";
@@ -16,6 +16,14 @@ import { apiGet, apiSend } from "../lib/api";
 import { shortDate } from "../lib/format";
 import { formatRoleLabel } from "../auth/roleAccess";
 import { buildAdminListPath } from "./adminPagination";
+// Explicit .jsx keeps this import from resolving to adminAnalytics.js
+// (the pure module) on case-insensitive filesystems.
+import AdminAnalytics from "../features/admin/AdminAnalytics.jsx";
+import {
+  BUSINESS_FILTER_KEYS,
+  businessFilterChips,
+  readBusinessFilters,
+} from "../features/admin/adminAnalytics";
 import { TableSkeleton } from "../components/ui/pageSkeletons";
 import "./AdminDashboardPage.css";
 
@@ -115,10 +123,14 @@ export default function AdminDashboardPage() {
   const navigate = useNavigate();
   const usersList = useListUrlState({ prefix: "users" });
   const businessesList = useListUrlState({ prefix: "businesses" });
+  const location = useLocation();
+  // Analytics drilldown deep links land here as unprefixed filter params.
+  const businessFilters = useMemo(() => readBusinessFilters(location.search), [location.search]);
+  const businessChips = businessFilterChips(businessFilters);
   const usersSearch = useDebouncedListSearch(usersList);
   const businessesSearch = useDebouncedListSearch(businessesList);
   const usersResource = usePaginatedResource(buildAdminListPath("/api/admin/users", usersList));
-  const businessesResource = usePaginatedResource(buildAdminListPath("/api/admin/businesses", businessesList));
+  const businessesResource = usePaginatedResource(buildAdminListPath("/api/admin/businesses", { ...businessesList, filters: businessFilters }));
   const [businessOptions, setBusinessOptions] = useState([]);
   const [branches, setBranches] = useState([]);
   const [optionsError, setOptionsError] = useState(null);
@@ -130,8 +142,6 @@ export default function AdminDashboardPage() {
   const [lookupId, setLookupId] = useState("");
   const [lookupError, setLookupError] = useState("");
   const [confirm, setConfirm] = useState(null);
-  const [operations, setOperations] = useState(null);
-  const [operationsError, setOperationsError] = useState(null);
   const [outcomePeriod, setOutcomePeriod] = useState("all");
   const [outcomeState, setOutcomeState] = useState({ data: null, error: null, key: null });
   const [stuck, setStuck] = useState({ count: null, error: null, loading: true });
@@ -148,19 +158,6 @@ export default function AdminDashboardPage() {
 
   useClampListPage(usersList, usersResource.pagination);
   useClampListPage(businessesList, businessesResource.pagination);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    apiGet("/api/admin/operations", { signal: controller.signal })
-      .then((data) => {
-        setOperations(data);
-        setOperationsError(null);
-      })
-      .catch((error) => {
-        if (error?.name !== "AbortError") setOperationsError(error.message);
-      });
-    return () => controller.abort();
-  }, []);
 
   // Period-scoped outcomes (return rate / Delivery Failed) for AC-1. The
   // period is recomputed per request so "Today" stays live.
@@ -259,6 +256,14 @@ export default function AdminDashboardPage() {
     } catch (error) { setMutationError({ section: "businesses", message: error.message }); } finally { setMutatingId(null); }
   }
 
+  function clearBusinessFilter(filterKeys) {
+    businessesList.setFilters(Object.fromEntries(filterKeys.map((key) => [key, ""])));
+  }
+
+  function clearBusinessFilters() {
+    clearBusinessFilter(BUSINESS_FILTER_KEYS);
+  }
+
   function updateForm(field, value) { setForm((current) => ({ ...current, [field]: value })); }
 
   async function submitCreate(event) {
@@ -294,22 +299,7 @@ export default function AdminDashboardPage() {
     <AppLayout>
       <div className="admin-page">
         <div className="page-head"><h1>Admin</h1></div>
-        <DecisionStrip
-          label="Operations that need an admin decision"
-          loading={!operations && !operationsError}
-          error={operationsError}
-          errorLabel="Could not load admin operations."
-          items={[
-            // Order and stock tiles are counts only: admins cannot open orders or inventory.
-            { key: "pending",value: operations?.openOrders?.pending, label: "Pending orders", hint: "Accept, reject, or follow up", empty: "No pending orders" },
-            { key: "accepted",value: operations?.openOrders?.accepted, label: "Accepted orders", hint: "Confirm they move into preparation", empty: "No accepted orders" },
-            { key: "preparing",value: operations?.openOrders?.preparing, label: "Preparing orders", hint: "Watch for stalls before shipment", empty: "No orders being prepared" },
-            { key: "shipped",value: operations?.openOrders?.shipped, label: "Shipped orders", hint: "Track parcels still in transit", empty: "No shipped orders in transit" },
-            { key: "parcels", value: operations?.unassignedOrBranchlessParcels, label: "Unassigned or branchless parcels", empty: "No parcels waiting for assignment" },
-            { key: "stock",value: operations?.lowStockProducts, label: "Low-stock products", hint: "Restock before buyers hit an empty shelf", empty: "No products are low on stock" },
-            { key: "couriers", to: "/logistics/management", value: operations?.activeCouriers, label: "Active couriers", hint: "Check who can take the next delivery", empty: "No active couriers" },
-          ]}
-        />
+        <AdminAnalytics />
         <section className="admin-section">
           <div className="admin-section-head admin-outcomes-head">
             <h2>Parcel outcomes</h2>
@@ -429,6 +419,18 @@ export default function AdminDashboardPage() {
           {mutationError?.section === "businesses" && <AlertBanner variant="error">{mutationError.message}</AlertBanner>}
           {businessesResource.error && <AlertBanner variant="error">Could not load businesses.</AlertBanner>}
           <SearchField value={businessesSearch.value} onChange={businessesSearch.setValue} onSubmit={businessesSearch.submit} onClear={businessesSearch.clear} label="Search businesses" placeholder="Name, type, or member" />
+          {businessChips.length > 0 ? (
+            <div className="admin-filter-chips">
+              <span className="admin-filter-chips-label">Active business filters</span>
+              {businessChips.map((chip) => (
+                <span key={chip.key} className="admin-filter-chip">
+                  {chip.label}
+                  <Button variant="ghost" size="sm" aria-label={`Remove filter ${chip.label}`} onClick={() => clearBusinessFilter(chip.clears)}>×</Button>
+                </span>
+              ))}
+              <Button variant="outline" size="sm" onClick={clearBusinessFilters}>Clear filters</Button>
+            </div>
+          ) : null}
           <div className="table-card" aria-busy={businessesResource.loading}>
             {!businessesResource.data && businessesResource.loading && visibleBusinesses.length === 0 ? (
               <TableSkeleton columns={4} rows={6} label="Loading businesses" />

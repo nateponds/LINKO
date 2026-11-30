@@ -1,0 +1,220 @@
+/* Platform-admin analytics panel (issue #78). Chart colors come from the
+   shared chart tokens; this file only lays out the panel, tiles, filter
+   chips, and the trend chart. Scoped under .admin-analytics. */
+.admin-analytics {
+  margin-bottom: 36px;
+}
+
+.admin-analytics-head {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.admin-analytics-head h2 {
+  color: var(--color-primary-dark);
+  font-size: 1.15rem;
+  margin: 0 0 4px;
+}
+
+.admin-analytics-window {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.admin-analytics-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-analytics-period {
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 7px 16px;
+}
+
+.admin-analytics-period.is-active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: white;
+  font-weight: 600;
+}
+
+.admin-analytics-loading {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.admin-analytics-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 16px;
+}
+
+@media (min-width: 900px) {
+  .admin-analytics-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.admin-analytics-kpis {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(23, 33, 61, 0.08);
+  min-width: 0;
+  padding: 16px 18px;
+}
+
+.admin-analytics-kpis h3 {
+  color: var(--color-primary-dark);
+  font-size: 0.95rem;
+  margin: 0 0 10px;
+}
+
+.admin-analytics-tiles {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (min-width: 640px) {
+  .admin-analytics-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.admin-analytics-tile {
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  display: block;
+  height: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  text-decoration: none;
+}
+
+a.admin-analytics-tile {
+  color: var(--color-text);
+}
+
+a.admin-analytics-tile:hover {
+  border-color: var(--color-primary);
+}
+
+.admin-analytics-tile-value {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.admin-analytics-tile-label {
+  color: var(--color-muted);
+  display: block;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+a.admin-analytics-tile .admin-analytics-tile-label::after {
+  color: var(--color-primary);
+  content: " →";
+}
+
+/* Order KPIs carry no drilldown: there is no confidentiality-safe admin
+   order list, so they stay visibly static. */
+.admin-analytics-static .admin-analytics-tile {
+  background: var(--color-surface, white);
+  border-style: dashed;
+}
+
+.admin-analytics-note {
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  margin: 10px 0 0;
+}
+
+.admin-analytics-chart {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(23, 33, 61, 0.08);
+  /* Explicit floor so ResponsiveContainer's percentage height can never
+     collapse to 0px (DESIGN.md chart rule). */
+  min-height: 264px;
+  min-width: 0;
+  padding: 12px;
+}
+
+.admin-analytics-chart .recharts-tooltip-cursor {
+  fill: var(--color-chart-series-1);
+  fill-opacity: 0.08;
+}
+
+.admin-analytics-tooltip {
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(23, 33, 61, 0.12);
+  font-size: 0.82rem;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+}
+
+.admin-analytics-tooltip-label {
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.admin-analytics-tooltip-value {
+  margin: 0;
+}
+
+.admin-analytics-tooltip-sub {
+  color: var(--color-muted);
+  margin: 0;
+}
+
+/* Active businesses filters row for the analytics drilldowns. */
+.admin-filter-chips {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.admin-filter-chips-label {
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.admin-filter-chip {
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.8rem;
+  gap: 6px;
+  padding: 4px 10px;
+}
+
+.admin-filter-chip .admin-action-btn {
+  font-size: 0.95rem;
+  line-height: 1;
+}
