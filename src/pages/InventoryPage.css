@@ -230,6 +230,11 @@
     list-style: none;
   }
 
+  .low-stock-list li {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .low-stock-list button {
     display: inline-flex;
     align-items: center;
@@ -243,6 +248,9 @@
     font-size: 0.84rem;
     font-weight: 600;
     cursor: pointer;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
 
   .low-stock-list button span {
@@ -465,6 +473,7 @@
     padding: 16px;
     z-index: 1500;
     min-width: 240px;
+    max-width: calc(100vw - 2 * var(--layout-gutter));
   }
 
   .stock-popover.open {
@@ -491,6 +500,7 @@
     font-size: 0.92rem;
     font-weight: 700;
     color: var(--color-primary-dark);
+    overflow-wrap: anywhere;
   }
 
   .stock-popover-title span {
@@ -501,9 +511,8 @@
     color: var(--color-muted);
   }
 
-  .stock-popover-error {
-    margin: 8px 0 0;
-    color: #9b2c2c;
+  .stock-field-error {
+    color: var(--color-danger);
     font-size: 0.78rem;
   }
 

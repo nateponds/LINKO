@@ -10,6 +10,17 @@ import { getActiveMembership } from "../middleware/ownership.js";
 import { buildPaginatedResponse, parsePaginationQuery } from "../services/pagination.js";
 
 const router = Router();
+const MAX_STOCK_QUANTITY = 2_147_483_647;
+
+function requireStockQuantity(value) {
+  const stock = typeof value === "string" && /^\d+$/.test(value.trim())
+    ? Number(value)
+    : value;
+  if (!Number.isInteger(stock) || stock < 0 || stock > MAX_STOCK_QUANTITY) {
+    throw createHttpError(400, "stock_quantity must be a whole number from 0 to 2,147,483,647");
+  }
+  return stock;
+}
 
 // Milestone 2: database-backed marketplace products + the category taxonomy.
 // Shapes documented in docs/API_CONTRACTS.md.
@@ -280,13 +291,7 @@ router.post(
       if (sku !== undefined && sku !== null && String(sku).length > 50) {
         throw createHttpError(400, "sku must be 50 characters or fewer");
       }
-      let stock = 0;
-      if (stock_quantity !== undefined && stock_quantity !== null) {
-        stock = Number(stock_quantity);
-        if (!Number.isInteger(stock) || stock < 0) {
-          throw createHttpError(400, "stock_quantity must be an integer greater than or equal to 0");
-        }
-      }
+      const stock = requireStockQuantity(stock_quantity ?? 0);
 
       // ---- Resolve the owning business ----
       const businessId = resolveWholesalerBusiness(req);
@@ -384,11 +389,7 @@ router.patch(
         updates.push(`category_id = $${params.length}`);
       }
       if ("stock_quantity" in body) {
-        const stock = Number(body.stock_quantity);
-        if (!Number.isInteger(stock) || stock < 0) {
-          throw createHttpError(400, "stock_quantity must be an integer greater than or equal to 0");
-        }
-        params.push(stock);
+        params.push(requireStockQuantity(body.stock_quantity));
         updates.push(`stock_quantity = $${params.length}`);
       }
       if ("image_url" in body) {

@@ -388,7 +388,7 @@ Roles: `buyer`, `wholesaler` (`403` otherwise). `404` if missing or inactive.
 
 Roles: `wholesaler` (platform admins get `403`: they are never sellers).
 
-**Body:** `product_name` (required, non-empty, ≤100), `unit_price` (required, number ≥ 0), `sku?` (≤50), `description?`, `category_id?`, `stock_quantity?` (int ≥ 0, default 0), `image_url?`.
+**Body:** `product_name` (required, non-empty, ≤100), `unit_price` (required, number ≥ 0), `sku?` (≤50), `description?`, `category_id?`, `stock_quantity?` (integer from 0 to 2,147,483,647, default 0), `image_url?`. Invalid stock quantities return `400` with a message naming `stock_quantity`; the same bounds apply to PATCH, including stock adjustments.
 
 Owning `business_id` comes from the caller's `wholesaler` membership: 0 memberships → `403`; more than 1 → `400` ("multiple wholesaler businesses not supported yet"). A body `business_id` is ignored. Duplicate `sku` → `400`. Returns `201` + the created product (full shape).
 
