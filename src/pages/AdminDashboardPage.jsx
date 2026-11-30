@@ -1,3 +1,4 @@
+import AlertBanner from "../components/ui/AlertBanner";
 import Badge from "../components/ui/Badge";
 import ExpandableTableRow from "../components/ui/ExpandableTableRow";
 import { useEffect, useState } from "react";
@@ -370,7 +371,7 @@ export default function AdminDashboardPage() {
             {form.kind === "courier" ? <><label><span>Phone</span><input type="text" value={form.phone_number} onChange={(event) => updateForm("phone_number", event.target.value)} placeholder="+639170000000" /></label><label><span>Vehicle</span><input type="text" value={form.vehicle_type} onChange={(event) => updateForm("vehicle_type", event.target.value)} placeholder="Motorcycle" /></label><label><span>Branch</span><select value={form.assigned_branch_id} onChange={(event) => updateForm("assigned_branch_id", event.target.value)}><option value="">No branch</option>{branches.map((branch) => <option key={branch.branch_id} value={branch.branch_id}>{branch.branch_name}</option>)}</select></label></> : null}
             </div><div className="admin-form-actions">{formError ? <span className="admin-form-error" role="alert">{formError}</span> : null}<Button type="submit" variant="primary" disabled={creating}>{creating ? "Creating…" : "Create user"}</Button></div></form>
           </details>
-          {mutationError?.section === "users" && <p className="admin-form-error" role="alert">{mutationError.message}</p>}
+          {mutationError?.section === "users" && <AlertBanner variant="error">{mutationError.message}</AlertBanner>}
           {usersResource.error ? <div className="page-empty admin-error">Could not load users: {usersResource.error.message}</div> : null}
           <div className="table-card" aria-busy={usersResource.loading}>
             {!usersResource.data && usersResource.loading && visibleUsers.length === 0 ? (
@@ -407,7 +408,7 @@ export default function AdminDashboardPage() {
         </section>
         <section className="admin-section">
           <div className="admin-section-head"><h2>Businesses</h2></div>
-          {mutationError?.section === "businesses" && <p className="admin-form-error" role="alert">{mutationError.message}</p>}
+          {mutationError?.section === "businesses" && <AlertBanner variant="error">{mutationError.message}</AlertBanner>}
           <SearchField value={businessesSearch.value} onChange={businessesSearch.setValue} onSubmit={businessesSearch.submit} onClear={businessesSearch.clear} label="Search businesses" placeholder="Name, type, or member" />
           {businessesResource.error ? <div className="page-empty admin-error">Could not load businesses: {businessesResource.error.message}</div> : null}
           <div className="table-card" aria-busy={businessesResource.loading}>
