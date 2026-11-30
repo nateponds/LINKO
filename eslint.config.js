@@ -72,6 +72,31 @@ const NO_INLINE_SVG_RULE = {
   },
 }
 
+const RESPONSIVE_CONTAINER_MIN_HEIGHT_RULE = {
+  meta: {
+    schema: [],
+    messages: {
+      requireMinHeight: 'Set minHeight with a percentage chart height. See DESIGN.md.',
+    },
+  },
+  create(context) {
+    return {
+      'JSXOpeningElement[name.name="ResponsiveContainer"]'(node) {
+        const height = node.attributes.find((attribute) => attribute.name?.name === 'height')
+        const value = height?.value?.expression ?? height?.value
+
+        if (value?.type !== 'Literal' || typeof value.value !== 'string' || !value.value.endsWith('%')) {
+          return
+        }
+
+        if (!node.attributes.some((attribute) => attribute.name?.name === 'minHeight')) {
+          context.report({ node: height, messageId: 'requireMinHeight' })
+        }
+      },
+    }
+  },
+}
+
 export default defineConfig([
   globalIgnores([
     'dist',
@@ -164,8 +189,19 @@ export default defineConfig([
   },
   {
     files: ['src/**/*.{js,jsx}'],
-    plugins: { linko: { rules: { 'no-inline-svg': NO_INLINE_SVG_RULE } } },
+    plugins: {
+      linko: {
+        rules: {
+          'no-inline-svg': NO_INLINE_SVG_RULE,
+          'responsive-container-min-height': RESPONSIVE_CONTAINER_MIN_HEIGHT_RULE,
+        },
+      },
+    },
     rules: { 'linko/no-inline-svg': 'error' },
+  },
+  {
+    files: ['src/**/*.jsx'],
+    rules: { 'linko/responsive-container-min-height': 'warn' },
   },
   {
     // Dedicated decorative parcel illustration for auth screens.

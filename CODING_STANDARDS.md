@@ -52,6 +52,7 @@ Prefer the idioms established in these modules when adding new code:
 - **Stable list keys.** Never use array indices as `key` props on dynamic, filterable, or reorderable lists; use entity IDs (`product_id`, `order_id`, `batch_id`).
 
 ### 2.4 Styling & Accessibility
+- **Verify open overlays at narrow viewports.** When changing a tooltip, popover, or its container layout, open it on the real page at `320px`/`390px` with realistic long content (using seeded local data if preview sign-in is unavailable) and confirm it wraps inside the viewport with zero horizontal page scroll.
 - Global shell styles live in `src/assets/css/shell.css`; page/feature CSS is co-located with scoped class prefixes to avoid global collisions.
 - Use `<button type="button">` for non-submit controls, explicit `<label>` associations, `role="alert"` for error states, and `prefers-reduced-motion` support for animations.
 
