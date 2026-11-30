@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { ChevronDown, TriangleAlert } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Area,
   AreaChart,
@@ -153,7 +153,8 @@ function RecentActivity({ entries }) {
 
 export default function DashboardPage() {
   const { activeBusinessId } = useAuth();
-  const [range, setRange] = useState("30d");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const range = RANGES.find(({ key }) => key === searchParams.get("range"))?.key ?? "30d";
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
   const [snapshot, setSnapshot] = useState(null);
@@ -189,7 +190,11 @@ export default function DashboardPage() {
                   type="button"
                   key={item.key}
                   aria-pressed={range === item.key}
-                  onClick={() => setRange(item.key)}
+                  onClick={() => setSearchParams((params) => {
+                    const next = new URLSearchParams(params);
+                    next.set("range", item.key);
+                    return next;
+                  }, { replace: true })}
                 >
                   {item.label}
                 </button>

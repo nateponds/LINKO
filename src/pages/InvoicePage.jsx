@@ -1,5 +1,5 @@
 import Badge from "../components/ui/Badge";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowLeftRight, FileText, RotateCcw } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
@@ -8,6 +8,7 @@ import { apiGet } from "../lib/api";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
 import { useListUrlState } from "../hooks/useListUrlState";
+import { useListSearch } from "../hooks/useListSearch";
 import { peso, shortDate, statusClass } from "../lib/format";
 import { InvoiceDetailSkeleton, InvoiceListSkeleton } from "../components/ui/pageSkeletons";
 import "./InvoicePage.css";
@@ -127,15 +128,11 @@ export default function InvoicePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const list = useListUrlState();
+  const search = useListSearch(list);
 
-  const listQuery = new URLSearchParams({ page: String(list.page), limit: String(list.limit) });
-  if (list.q) listQuery.set("q", list.q);
+  const listQuery = new URLSearchParams({ page: String(search.page), limit: String(list.limit) });
+  if (search.q) listQuery.set("q", search.q);
   const listResource = useInvoicePage(`/api/invoices?${listQuery.toString()}`, !invoiceId);
-  const [searchDraft, setSearchDraft] = useState({ query: list.q, value: list.q });
-  const searchTimerRef = useRef(null);
-  if (searchDraft.query !== list.q) {
-    setSearchDraft({ query: list.q, value: list.q });
-  }
   const listData = listResource.data ?? listResource.staleData;
   const invoices = listData?.items ?? null;
   const listPagination = listData?.pagination ?? null;
@@ -146,21 +143,11 @@ export default function InvoicePage() {
   const totals = invoice ? invoiceTotals(invoice) : null;
 
   useEffect(() => {
-    return () => window.clearTimeout(searchTimerRef.current);
-  }, []);
-
-  useEffect(() => {
     const totalPages = listResource.data?.pagination?.total_pages ?? 0;
-    if (totalPages > 0 && list.page > totalPages) {
+    if (totalPages > 0 && search.page > totalPages) {
       list.update({ page: totalPages }, { replace: true });
     }
-  }, [list, listResource.data]);
-
-  function queueSearch(nextQuery) {
-    setSearchDraft({ query: list.q, value: nextQuery });
-    window.clearTimeout(searchTimerRef.current);
-    searchTimerRef.current = window.setTimeout(() => list.setQuery(nextQuery), 300);
-  }
+  }, [list, listResource.data, search.page]);
 
   useEffect(() => {
     let active = true;
@@ -234,17 +221,10 @@ export default function InvoicePage() {
               <div className="invoice-list-actions">
                 <SearchField
                   className="invoice-list-search"
-                  value={searchDraft.value}
-                  onChange={queueSearch}
-                  onSubmit={(next) => {
-                    window.clearTimeout(searchTimerRef.current);
-                    list.setQuery(next);
-                  }}
-                  onClear={() => {
-                    window.clearTimeout(searchTimerRef.current);
-                    setSearchDraft({ query: list.q, value: "" });
-                    list.setQuery("");
-                  }}
+                  value={search.value}
+                  onChange={search.onChange}
+                  onSubmit={search.submit}
+                  onClear={() => search.submit("", { replace: true })}
                   label="Search invoices"
                   placeholder="Search invoice, order, buyer, seller"
                 />
@@ -260,9 +240,9 @@ export default function InvoicePage() {
               </div>
             ) : (invoices?.length ?? 0) === 0 ? (
               <div className="invoice-error">
-                {list.q ? "No invoices match your search." : "No invoices are visible for this account yet."}
-                {list.q && (
-                  <button className="clear-list-filters" type="button" onClick={() => list.setQuery("")}>
+                {search.q ? "No invoices match your search." : "No invoices are visible for this account yet."}
+                {search.q && (
+                  <button className="clear-list-filters" type="button" onClick={() => search.submit("", { replace: true })}>
                     Clear search
                   </button>
                 )}
@@ -316,8 +296,8 @@ export default function InvoicePage() {
                 <PaginationControls
                   pagination={listPagination}
                   disabled={listResource.loading}
-                  onPageChange={list.setPage}
-                  onLimitChange={list.setLimit}
+                  onPageChange={(page) => list.update({ q: search.q, page })}
+                  onLimitChange={(limit) => list.update({ q: search.q, limit })}
                   ariaLabel="Invoice pagination"
                 />
               </>

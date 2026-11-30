@@ -10,7 +10,8 @@ import { peso } from "../lib/format";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
-import { readListUrlState, updateListUrlState } from "../lib/pagination";
+import { useListUrlState } from "../hooks/useListUrlState";
+import { useListSearch } from "../hooks/useListSearch";
 import { apiPath, normalizePage, shouldClampPage } from "../features/suppliers/marketplacePagination";
 import { TableSkeleton } from "../components/ui/pageSkeletons";
 import ExpandableTableRow from "../components/ui/ExpandableTableRow";
@@ -40,8 +41,11 @@ function statusFor(status) {
 
 export default function InventoryPage() {
   const { activeBusinessId, hasAnyRole } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { page, limit, q } = readListUrlState(searchParams);
+  const [searchParams] = useSearchParams();
+  const list = useListUrlState();
+  const { update, limit } = list;
+  const search = useListSearch(list);
+  const { page, q } = search;
 
   const ownBusinessId = hasAnyRole(["wholesaler"])
     ? activeBusinessId
@@ -54,7 +58,6 @@ export default function InventoryPage() {
   const [pagination, setPagination] = useState({ page, limit, total_items: 0, total_pages: 0 });
   const [error, setError] = useState(null);
 
-  const [searchTerm, setSearchTerm] = useState(q);
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS);
   const activeFilters = useMemo(() => ({
@@ -85,7 +88,7 @@ export default function InventoryPage() {
 
   const filterWrapRef = useRef(null);
 
-  const loadProducts = useCallback(async () => {
+  const loadProducts = useCallback(async (signal) => {
     const path = apiPath("/api/products", {
       business_id: ownBusinessId ?? undefined,
       q, page, limit,
@@ -96,19 +99,22 @@ export default function InventoryPage() {
     });
     try {
       if (products.length) setFetching(true);
-      const data = await apiGet(path);
+      const data = await apiGet(path, { signal });
+      if (signal?.aborted) return;
       const next = normalizePage(data);
       if (shouldClampPage(next.pagination)) {
-        setSearchParams(updateListUrlState(searchParams, { page: next.pagination.total_pages }), { replace: true });
+        update({ page: next.pagination.total_pages }, { replace: true });
         return;
       }
       setProducts(next.items);
       setPagination(next.pagination);
       setError(null);
     } catch (err) {
-      setError(err.message);
-    } finally { setFetching(false); }
-  }, [activeFilters, limit, ownBusinessId, page, products.length, q, searchParams, setSearchParams]);
+      if (!signal?.aborted) setError(err.message);
+    } finally {
+      if (!signal?.aborted) setFetching(false);
+    }
+  }, [activeFilters, limit, ownBusinessId, page, products.length, q, update]);
 
   const loadLowStock = useCallback(async () => {
     if (!ownBusinessId) {
@@ -147,30 +153,21 @@ export default function InventoryPage() {
   }, [ownBusinessId]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
 
     async function load() {
       setLoading(true);
       try {
-        await Promise.all([loadProducts(), loadLowStock()]);
+        await Promise.all([loadProducts(controller.signal), loadLowStock()]);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     load();
 
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [loadLowStock, loadProducts]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (searchTerm !== q) setSearchParams(updateListUrlState(searchParams, { q: searchTerm }), { replace: true });
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [q, searchParams, searchTerm, setSearchParams]);
 
   useEffect(() => {
     let cancelled = false;
@@ -388,19 +385,13 @@ export default function InventoryPage() {
   }
 
   function applyFilters() {
-    setSearchParams(updateListUrlState(searchParams, { filters: draftFilters }));
+    update({ q, filters: draftFilters });
     setFilterPanelOpen(false);
   }
 
   function clearFilters() {
     setDraftFilters(EMPTY_FILTERS);
-    setSearchParams(updateListUrlState(searchParams, { filters: EMPTY_FILTERS }));
-  }
-
-  function submitSearch(nextQuery) {
-    const normalized = String(nextQuery ?? "");
-    setSearchTerm(normalized);
-    setSearchParams(updateListUrlState(searchParams, { q: normalized }));
+    update({ q, filters: EMPTY_FILTERS });
   }
 
   return (
@@ -411,10 +402,10 @@ export default function InventoryPage() {
           <div className="header-toolbar">
             <SearchField
               compact
-              value={searchTerm}
-              onChange={setSearchTerm}
-              onSubmit={submitSearch}
-              onClear={() => submitSearch("")}
+              value={search.value}
+              onChange={search.onChange}
+              onSubmit={search.submit}
+              onClear={() => search.submit("")}
               label="Search inventory"
               placeholder="Search products"
             />
@@ -659,7 +650,7 @@ export default function InventoryPage() {
                 </div>
               )}
           </div>
-          <PaginationControls pagination={pagination} disabled={fetching} onPageChange={(nextPage) => setSearchParams(updateListUrlState(searchParams, { page: nextPage }))} onLimitChange={(nextLimit) => setSearchParams(updateListUrlState(searchParams, { limit: nextLimit }))} ariaLabel="Inventory pagination" />
+          <PaginationControls pagination={pagination} disabled={fetching} onPageChange={(nextPage) => update({ q, page: nextPage })} onLimitChange={(nextLimit) => update({ q, limit: nextLimit })} ariaLabel="Inventory pagination" />
         </section>
 
         {ownBusinessId && <InventoryExpiry key={`expiry-${activeBusinessId}`} businessId={ownBusinessId} revision={expiryRevision} />}
