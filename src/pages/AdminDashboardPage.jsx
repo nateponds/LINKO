@@ -21,9 +21,12 @@ import { buildAdminListPath } from "./adminPagination";
 import AdminAnalytics from "../features/admin/AdminAnalytics.jsx";
 import {
   BUSINESS_FILTER_KEYS,
+  BUSINESS_TYPE_OPTIONS,
   businessFilterChips,
+  canToggleBusinessVerification,
   readBusinessFilters,
 } from "../features/admin/adminAnalytics";
+import { userRoleSummary } from "../features/admin/userRoleSummary";
 import { TableSkeleton } from "../components/ui/pageSkeletons";
 import "./AdminDashboardPage.css";
 
@@ -70,11 +73,26 @@ function memberSummary(members) {
   return members.map((member) => `${member.full_name ?? member.email ?? "Member"} (${formatRoleLabel(member.role)})`).join(", ");
 }
 
-function EmptyList({ query, label, onClear }) {
+function EmptyList({ query, hasFilters, label, onClear, onClearFilters }) {
+  if (query) {
+    return (
+      <div className="page-empty">
+        <p>No {label} match your search.</p>
+        <Button variant="outline" size="sm" onClick={onClear}>Clear search</Button>
+      </div>
+    );
+  }
+  if (hasFilters) {
+    return (
+      <div className="page-empty">
+        <p>No {label} match the selected filters.</p>
+        <Button variant="outline" size="sm" onClick={onClearFilters}>Clear filters</Button>
+      </div>
+    );
+  }
   return (
     <div className="page-empty">
-      <p>{query ? `No ${label} match your search.` : `No ${label} yet.`}</p>
-      {query ? <Button variant="outline" size="sm" onClick={onClear}>Clear search</Button> : null}
+      <p>No {label} yet.</p>
     </div>
   );
 }
@@ -127,9 +145,20 @@ export default function AdminDashboardPage() {
   // Analytics drilldown deep links land here as unprefixed filter params.
   const businessFilters = useMemo(() => readBusinessFilters(location.search), [location.search]);
   const businessChips = businessFilterChips(businessFilters);
+  // Users Active/Inactive filter (issue #85). useListUrlState doesn't surface
+  // filters, so read the unprefixed is_active param explicitly; unknown values
+  // mean no filter. buildAdminListPath carries it to the API, setFilters writes
+  // it back to the URL, and updateListUrlState resets the page on change.
+  const usersActiveFilter = useMemo(() => {
+    const value = new URLSearchParams(location.search).get("is_active");
+    return value === "true" || value === "false" ? value : undefined;
+  }, [location.search]);
   const usersSearch = useDebouncedListSearch(usersList);
   const businessesSearch = useDebouncedListSearch(businessesList);
-  const usersResource = usePaginatedResource(buildAdminListPath("/api/admin/users", usersList));
+  const usersResource = usePaginatedResource(buildAdminListPath("/api/admin/users", {
+    ...usersList,
+    filters: { is_active: usersActiveFilter },
+  }));
   const businessesResource = usePaginatedResource(buildAdminListPath("/api/admin/businesses", { ...businessesList, filters: businessFilters }));
   const [businessOptions, setBusinessOptions] = useState([]);
   const [branches, setBranches] = useState([]);
@@ -372,7 +401,17 @@ export default function AdminDashboardPage() {
           <div className="admin-section-head"><h2>Users</h2></div>
           {mutationError?.section === "users" && <AlertBanner variant="error">{mutationError.message}</AlertBanner>}
           {usersResource.error && <AlertBanner variant="error">Could not load users.</AlertBanner>}
-          <SearchField value={usersSearch.value} onChange={usersSearch.setValue} onSubmit={usersSearch.submit} onClear={usersSearch.clear} label="Search users" placeholder="Name, email, business, or role" />
+          <div className="admin-list-toolbar">
+            <SearchField value={usersSearch.value} onChange={usersSearch.setValue} onSubmit={usersSearch.submit} onClear={usersSearch.clear} label="Search users" placeholder="Name, email, business, or role" />
+            <label className="admin-filter-select">
+              <span>Status</span>
+              <select value={usersActiveFilter ?? ""} onChange={(event) => usersList.setFilters({ is_active: event.target.value })}>
+                <option value="">All statuses</option>
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </select>
+            </label>
+          </div>
           <details className="admin-create-user">
             <summary>Create user</summary>
             <form className="admin-create-form" onSubmit={submitCreate}><div className="admin-form-grid">
@@ -385,7 +424,15 @@ export default function AdminDashboardPage() {
             {!usersResource.data && usersResource.loading && visibleUsers.length === 0 ? (
               <TableSkeleton columns={4} rows={6} label="Loading users" />
             ) : visibleUsers.length === 0 ? (
-              !usersResource.error && <EmptyList query={usersList.q} label="users" onClear={usersSearch.clear} />
+              !usersResource.error && (
+                <EmptyList
+                  query={usersList.q}
+                  hasFilters={Boolean(usersActiveFilter)}
+                  label="users"
+                  onClear={usersSearch.clear}
+                  onClearFilters={() => usersList.setFilters({ is_active: "" })}
+                />
+              )
             ) : (
               <table className="data-table admin-compact-table">
                 <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col" className="table-status">Status</th><th scope="col">Actions</th></tr></thead>
@@ -397,7 +444,7 @@ export default function AdminDashboardPage() {
                       label={entry.full_name ?? entry.email}
                       cells={[
                         { key: "user", content: <>{entry.full_name ?? entry.email}<small>{entry.email}</small></> },
-                        { key: "role", content: entry.global_role ? formatRoleLabel(entry.global_role) : "-" },
+                        { key: "role", content: userRoleSummary(entry) },
                         { key: "status", content: <Badge className={`status ${entry.is_active ? "notified" : "cancelled"}`}>{entry.is_active ? "Active" : "Inactive"}</Badge> },
                         { key: "actions", content: <Button variant="outline" size="sm" disabled={busy} onClick={() => requestToggleUserActive(entry)}>{busy ? "Updating…" : entry.is_active ? "Deactivate" : "Reactivate"}</Button> },
                       ]}
@@ -418,7 +465,26 @@ export default function AdminDashboardPage() {
           <div className="admin-section-head"><h2>Businesses</h2></div>
           {mutationError?.section === "businesses" && <AlertBanner variant="error">{mutationError.message}</AlertBanner>}
           {businessesResource.error && <AlertBanner variant="error">Could not load businesses.</AlertBanner>}
-          <SearchField value={businessesSearch.value} onChange={businessesSearch.setValue} onSubmit={businessesSearch.submit} onClear={businessesSearch.clear} label="Search businesses" placeholder="Name, type, or member" />
+          <div className="admin-list-toolbar">
+            <SearchField value={businessesSearch.value} onChange={businessesSearch.setValue} onSubmit={businessesSearch.submit} onClear={businessesSearch.clear} label="Search businesses" placeholder="Name, type, or member" />
+            <label className="admin-filter-select">
+              <span>Type</span>
+              <select value={businessFilters.type ?? ""} onChange={(event) => businessesList.setFilters({ type: event.target.value })}>
+                <option value="">All types</option>
+                {BUSINESS_TYPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="admin-filter-select">
+              <span>Verification</span>
+              <select value={businessFilters.is_verified ?? ""} onChange={(event) => businessesList.setFilters({ is_verified: event.target.value })}>
+                <option value="">All</option>
+                <option value="true">Verified</option>
+                <option value="false">Unverified</option>
+              </select>
+            </label>
+          </div>
           {businessChips.length > 0 ? (
             <div className="admin-filter-chips">
               <span className="admin-filter-chips-label">Active business filters</span>
@@ -435,7 +501,15 @@ export default function AdminDashboardPage() {
             {!businessesResource.data && businessesResource.loading && visibleBusinesses.length === 0 ? (
               <TableSkeleton columns={4} rows={6} label="Loading businesses" />
             ) : visibleBusinesses.length === 0 ? (
-              !businessesResource.error && <EmptyList query={businessesList.q} label="businesses" onClear={businessesSearch.clear} />
+              !businessesResource.error && (
+                <EmptyList
+                  query={businessesList.q}
+                  hasFilters={businessChips.length > 0}
+                  label="businesses"
+                  onClear={businessesSearch.clear}
+                  onClearFilters={clearBusinessFilters}
+                />
+              )
             ) : (
               <table className="data-table admin-compact-table">
                 <thead><tr><th scope="col">Business</th><th scope="col">Type</th><th scope="col" className="table-status">Status</th><th scope="col">Actions</th></tr></thead>
@@ -449,7 +523,9 @@ export default function AdminDashboardPage() {
                         { key: "business", content: business.business_name },
                         { key: "type", content: business.business_type ?? "-" },
                         { key: "status", content: <Badge className={`status ${business.is_verified ? "notified" : "waiting"}`}>{business.is_verified ? "Verified" : "Unverified"}</Badge> },
-                        { key: "actions", content: <Button variant="outline" size="sm" disabled={busy} onClick={() => requestToggleBusinessVerified(business)}>{busy ? "Updating…" : business.is_verified ? "Unverify" : "Verify"}</Button> },
+                        { key: "actions", content: canToggleBusinessVerification(business) ? (
+                          <Button variant="outline" size="sm" disabled={busy} onClick={() => requestToggleBusinessVerified(business)}>{busy ? "Updating…" : business.is_verified ? "Unverify" : "Verify"}</Button>
+                        ) : "-" },
                       ]}
                     >
                       <dl>

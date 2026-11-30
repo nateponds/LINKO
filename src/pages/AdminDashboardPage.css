@@ -130,6 +130,42 @@
     color: var(--color-muted);
   }
 
+  /* Users/Businesses list toolbars (issue #85): search plus filter selects on
+     one wrapping row so narrow viewports stack without horizontal scroll. */
+  .admin-list-toolbar {
+    align-items: flex-end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .admin-list-toolbar > .list-search {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+
+  .admin-filter-select {
+    align-items: center;
+    display: flex;
+    font-size: 0.85rem;
+    gap: 8px;
+  }
+
+  .admin-filter-select span {
+    color: var(--color-muted);
+    font-weight: 600;
+  }
+
+  .admin-filter-select select {
+    background: var(--color-surface-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    font: inherit;
+    min-height: 40px;
+    padding: 6px 10px;
+  }
+
 }
 
 .admin-compact-table {
