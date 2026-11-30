@@ -22,6 +22,7 @@ export default function BusinessLocation() {
   const [addresses, setAddresses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [actionError, setActionError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [editor, setEditor] = useState(null);
@@ -52,7 +53,7 @@ export default function BusinessLocation() {
       }
     })();
     return () => controller.abort();
-  }, [activeBusinessId]);
+  }, [activeBusinessId, loadAttempt]);
 
   async function afterChange(message) {
     setNotice(message);
@@ -99,7 +100,12 @@ export default function BusinessLocation() {
               <Skeleton width="70%" height="1em" />
             </SkeletonStatus>
           ) : loadError ? (
-            <AlertBanner variant="error">Could not load addresses.</AlertBanner>
+            <AlertBanner
+              variant="error"
+              action={<Button variant="outline" size="sm" onClick={() => setLoadAttempt((previous) => previous + 1)}>Try again</Button>}
+            >
+              Could not load addresses.
+            </AlertBanner>
           ) : addresses.length === 0 ? (
             <p className="location-context">No addresses yet. Add one to pin this business.</p>
           ) : (
