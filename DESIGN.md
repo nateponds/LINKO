@@ -42,6 +42,8 @@ Use these semantic tokens across all new and refactored stylesheets instead of h
 
 Use `--color-chart-series-1` through `--color-chart-series-5` for categorical series, `--color-chart-axis` for axes and tick labels, and `--color-chart-grid` for gridlines. Reference the tokens with `var(...)` in CSS or chart stroke and fill props. Keep series assignments stable across views of the same metric and use labels, markers, or line patterns to distinguish series alongside color.
 
+Use an explicit `minHeight` with a percentage `height` on Recharts `ResponsiveContainer`, or set a fixed numeric `height`, to prevent 0px collapse in stacked mobile layouts or beside empty sibling panels.
+
 ### Radius Scale
 - `--radius-sm` for inputs, compact tags, and small controls
 - `--radius-md` for buttons, dropdown items, and alert banners
