@@ -18,7 +18,6 @@
   .logistics-edit-form { width: 100%; }
   .logistics-action-btn { border: 0; background: none; color: var(--color-primary); cursor: pointer; font: inherit; font-weight: 600; min-width: 24px; min-height: 24px; padding: 2px; }
   .management-clear-pin { justify-self: start; }
-  .management-clear-pin:disabled { color: var(--color-muted); cursor: default; }
   .management-availability input[type="checkbox"] { width: 24px; height: 24px; margin: 0; }
   .management-row.is-editing { background: var(--color-primary-soft); border-left-color: var(--color-primary-dark); }
   .management-editing-label, .management-active-note { margin: 0 0 .65rem; color: var(--color-primary-dark); font-size: .85rem; font-weight: 700; }

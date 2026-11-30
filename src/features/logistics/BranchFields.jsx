@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Button from "../../components/ui/Button";
 import MapPicker from "../../components/ui/MapPicker";
 import { EMPTY_PIN } from "./branchForm.js";
 
@@ -37,9 +38,9 @@ export default function BranchFields({ form, onChange, invalid }) {
         </>
       )}
       {mapStatus === "ready" && (
-        <button className="logistics-action-btn management-clear-pin" type="button" disabled={!hasPin} onClick={() => onChange(EMPTY_PIN)}>
+        <Button variant="danger" size="sm" className="management-clear-pin" disabled={!hasPin} onClick={() => onChange(EMPTY_PIN)}>
           Clear Pin
-        </button>
+        </Button>
       )}
     </>
   );
