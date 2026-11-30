@@ -349,7 +349,7 @@ export default function AdminDashboardPage() {
               <div className="admin-form-grid">
                 <label>
                   <span>Parcel ID</span>
-                  <input type="text" value={lookupId} onChange={(event) => setLookupId(event.target.value)} placeholder="LKO-00000001" required />
+                  <input type="text" value={lookupId} onChange={(event) => { setLookupId(event.target.value); setLookupError(""); }} placeholder="LKO-00000001" required />
                 </label>
               </div>
               <div className="admin-form-actions">

@@ -9,6 +9,12 @@ import "./LoginPage.css";
 
 const MIN_PASSWORD_LENGTH = 8;
 
+const REQUIRED_FIELDS = [
+  ["full_name", "Enter your full name."],
+  ["email", "Enter your email."],
+  ["business_name", "Enter a business name."],
+];
+
 const INITIAL_FORM = {
   full_name: "",
   email: "",
@@ -33,12 +39,18 @@ export default function RegisterPage() {
 
   function setField(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
+    setSubmitError("");
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
     setSubmitError("");
 
+    const missing = REQUIRED_FIELDS.find(([field]) => !form[field].trim());
+    if (missing) {
+      setSubmitError(missing[1]);
+      return;
+    }
     if (form.password !== form.confirm_password) {
       setSubmitError("Passwords do not match.");
       return;
