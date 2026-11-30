@@ -367,7 +367,7 @@ export default function LogisticsPage() {
             )}
             {courierIdFilter && (
               <span className="parcel-active-filter">
-                Courier: <strong>{activeCourier?.full_name ?? `Courier #${courierIdFilter}`}</strong>
+                Courier: <strong>{activeCourier?.full_name ?? "-"}</strong>
               </span>
             )}
           </div>
@@ -414,7 +414,7 @@ export default function LogisticsPage() {
                             {
                               key: "parcel",
                               className: "parcel-identity",
-                              content: <>{parcel.parcel_id}<small><span className="sr-only">Estimated delivery </span>{shortDate(parcel.estimated_delivery_date)}</small></>,
+                              content: <>{parcel.parcel_id}<small>Estimated delivery {shortDate(parcel.estimated_delivery_date)}</small></>,
                             },
                             {
                               key: "route",

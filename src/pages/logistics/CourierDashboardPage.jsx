@@ -247,7 +247,11 @@ export default function CourierDashboardPage() {
             <MapPin size={18} className="parcel-card-icon" aria-hidden="true" />
             <CourierStopDetails parcelId={parcel.parcel_id} returning={returning} pickup={pickup} businessName={stopBusiness} />
           </div>
-          <div className="parcel-card-meta"><Package size={15} aria-hidden="true" /><span>{parcel.weight_kg} kg</span><span>ETA {shortDate(parcel.estimated_delivery_date)}</span></div>
+          <div className="parcel-card-meta">
+            <Package size={15} aria-hidden="true" />
+            <span>{parcel.weight_kg == null ? "-" : `${parcel.weight_kg} kg`}</span>
+            <span>Estimated delivery {shortDate(parcel.estimated_delivery_date)}</span>
+          </div>
 
           {reportingFailure ? (
             <form className="courier-failure" onSubmit={(event) => { event.preventDefault(); handleQuickActionClick(parcel, "Delivery Failed", failure.reason); }}>

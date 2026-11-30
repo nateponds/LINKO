@@ -573,7 +573,7 @@ export default function LogisticsManagementPage() {
                 {serviceTiers.map((tier) => (
                   <li key={tier.tier_id} className={`logistics-list-row management-row${editingTierId === tier.tier_id ? " is-editing" : ""}`} aria-current={editingTierId === tier.tier_id ? "true" : undefined}>
                     {editingTierId === tier.tier_id ? (
-                      <form className="logistics-edit-form" onSubmit={handleEditTierSubmit}>
+                      <form className="logistics-edit-form" onSubmit={handleEditTierSubmit} noValidate>
                         <p className="management-editing-label">Editing this service tier</p>
                         <input aria-label="Tier name" required value={editForm.tier_name} onChange={(event) => setEditForm({ ...editForm, tier_name: event.target.value })} />
                         <div className="management-coordinate-grid">
