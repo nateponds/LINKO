@@ -150,6 +150,18 @@
     color: #a33131;
   }
 
+  @media (max-width: 600px) {
+    .cart-stepper {
+      grid-template-columns: 44px 42px 44px;
+      height: 46px;
+    }
+
+    .remove-cart-btn {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
   .cart-total-row {
     padding-top: 12px;
     border-top: 1px solid rgba(48, 80, 160, 0.14);
