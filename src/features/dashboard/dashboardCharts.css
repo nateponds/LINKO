@@ -1,0 +1,123 @@
+/* Seller dashboard chart widgets (src/features/dashboard). Scoped .dchart- prefix. */
+.dchart {
+  /* Categorical palette in slice order, mapped to the shared chart tokens
+     declared in src/assets/css/index.css. */
+  --chart-c1: var(--color-chart-series-1);
+  --chart-c2: var(--color-chart-series-2);
+  --chart-c3: var(--color-chart-series-3);
+  --chart-c4: var(--color-chart-series-4);
+  --chart-c5: var(--color-chart-series-5);
+}
+
+.dchart-figure {
+  position: relative;
+}
+
+.dchart-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.dchart-center strong {
+  color: var(--color-text);
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.dchart-center span {
+  color: var(--color-muted);
+  font-size: 0.72rem;
+}
+
+.dchart-legend {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dchart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.dchart-legend-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dchart-legend-share {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.dchart-legend-foot {
+  margin: 10px 0 0;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.dchart-swatch {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.dchart-swatch.c1 { background: var(--chart-c1); }
+.dchart-swatch.c2 { background: var(--chart-c2); }
+.dchart-swatch.c3 { background: var(--chart-c3); }
+.dchart-swatch.c4 { background: var(--chart-c4); }
+.dchart-swatch.c5 { background: var(--chart-c5); }
+
+.dchart-swatch.tone-healthy { background: var(--color-success); }
+.dchart-swatch.tone-low { background: var(--color-warning); }
+
+.dchart-tooltip {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  background: var(--color-surface-white);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  box-shadow: var(--shadow-sm);
+  font-size: 0.82rem;
+}
+
+.dchart-tooltip-label {
+  font-weight: 700;
+}
+
+@media (max-width: 999px) {
+  .dchart-products .recharts-tooltip-wrapper {
+    /* Recharts keeps the tooltip to the right of the 150px category axis. */
+    max-inline-size: calc(100% - 150px);
+    overflow-wrap: anywhere;
+  }
+}
+
+.dchart-tooltip-sub {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.dchart-tooltip-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}

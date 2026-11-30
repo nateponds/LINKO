@@ -16,6 +16,10 @@ import AppLayout from "../layouts/AppLayout";
 import { useAuth } from "../auth/AuthProvider";
 import { apiGet } from "../lib/api";
 import { Skeleton, SkeletonStatus } from "../components/ui/Skeleton";
+import RevenueMixPanel from "../features/dashboard/RevenueMixPanel";
+import StockHealthDonut from "../features/dashboard/StockHealthDonut";
+import TopProductsChart from "../features/dashboard/TopProductsChart";
+import { peso } from "../features/dashboard/dashboardFormat";
 import "./DashboardPage.css";
 
 const RANGES = [
@@ -36,10 +40,9 @@ const EMPTY_STATS = {
   actionableOrders: { pending: 0, accepted: 0 },
 };
 
-const ALERT_STATUSES = new Set(["cancelled", "canceled", "returned", "rejected"]);
-
-const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
-const peso = (value) => currency.format(value ?? 0);
+// Order lifecycle per migrations 006/013: 'cancelled' and 'returned' are the
+// only failure states the orders.status CHECK can produce.
+const ALERT_STATUSES = new Set(["cancelled", "returned"]);
 
 function timeAgo(timestamp) {
   const seconds = Math.max(0, (Date.now() - new Date(timestamp).getTime()) / 1000);
@@ -179,7 +182,7 @@ export default function DashboardPage() {
     <AppLayout>
       <div className="dashboard-page">
         <header className="dashboard-heading">
-          <h1 id="dashboard-performance-title">Sales overview</h1>
+          <h1 id="dashboard-performance-title">Dashboard</h1>
             <div className="range-toggle" role="group" aria-label="Sales time range">
               {RANGES.map((item) => (
                 <button
@@ -216,22 +219,31 @@ export default function DashboardPage() {
           )}
 
           {stats && (
-            <>
-              <div className="snapshot-grid">
-                <dl className="snapshot-metrics">
-                  <div>
-                    <dt>Invoiced revenue<small>By invoice issue date · Returned excluded</small></dt>
-                    <dd>{peso(stats.revenue)}</dd>
-                  </div>
-                  <div>
-                    <dt>Orders placed<small>By order placement date</small></dt>
-                    <dd>{stats.orders.toLocaleString("en-PH")}</dd>
-                  </div>
-                </dl>
+            <div className="snapshot-grid">
+              <dl className="snapshot-metrics">
+                <div>
+                  <dt>Invoiced revenue<small>By invoice issue date · Returned excluded</small></dt>
+                  <dd>{peso(stats.revenue)}</dd>
+                </div>
+                <div>
+                  <dt>Orders placed<small>By order placement date</small></dt>
+                  <dd>{stats.orders.toLocaleString("en-PH")}</dd>
+                </div>
+                <div>
+                  <dt>Awaiting a decision<small>Current queue · all time</small></dt>
+                  <dd><Link to="/orders?status=Pending">{stats.actionableOrders.pending.toLocaleString("en-PH")}</Link></dd>
+                </div>
+                <div>
+                  <dt>Ready to prepare<small>Current queue · all time</small></dt>
+                  <dd><Link to="/orders?status=Accepted">{stats.actionableOrders.accepted.toLocaleString("en-PH")}</Link></dd>
+                </div>
+              </dl>
+
+              <div className="dashboard-charts">
                 <section className="panel snapshot-chart">
                   <div className="panel-head">
                     <div>
-                      <h3>Order volume</h3>
+                      <h2>Order volume</h2>
                       <span className="panel-sub">By order placement date · {range === "today" ? "Hourly" : "Daily"}</span>
                     </div>
                   </div>
@@ -239,11 +251,17 @@ export default function DashboardPage() {
                     <div className="chart-wrap">
                       <ResponsiveContainer width="100%" height={310}>
                         <AreaChart data={stats.sales} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                          <CartesianGrid vertical={false} stroke="#e5e9ef" />
-                          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "#52617d" }} minTickGap={28} dy={6} />
-                          <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "#52617d" }} width={34} />
-                          <Tooltip content={<SalesTooltip />} cursor={{ stroke: "#c4cfe2" }} />
-                          <Area type="linear" dataKey="value" stroke="var(--color-primary)" strokeWidth={2} fill="var(--color-primary)" fillOpacity={0.1} isAnimationActive={false} />
+                          <defs>
+                            <linearGradient id="order-volume-fill" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="var(--color-primary)" stopOpacity={0.32} />
+                              <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0.03} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid vertical={false} stroke="var(--color-chart-grid)" />
+                          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }} minTickGap={28} dy={6} />
+                          <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }} width={34} />
+                          <Tooltip content={<SalesTooltip />} cursor={{ stroke: "var(--color-border)" }} />
+                          <Area type="monotone" dataKey="value" stroke="var(--color-primary)" strokeWidth={2.5} fill="url(#order-volume-fill)" activeDot={{ r: 4 }} isAnimationActive={false} />
                         </AreaChart>
                       </ResponsiveContainer>
                     </div>
@@ -255,7 +273,7 @@ export default function DashboardPage() {
                 <section className="panel snapshot-chart snapshot-revenue">
                   <div className="panel-head">
                     <div>
-                      <h3>Revenue trend</h3>
+                      <h2>Revenue trend</h2>
                       <span className="panel-sub">By invoice issue date · {range === "today" ? "Hourly" : "Daily"} · Returned excluded</span>
                     </div>
                     <strong>{peso(stats.revenue)}</strong>
@@ -263,58 +281,35 @@ export default function DashboardPage() {
                   <div className="chart-wrap">
                     <ResponsiveContainer width="100%" height={310}>
                       <LineChart data={stats.revenueTrend} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                        <CartesianGrid vertical={false} stroke="var(--dashboard-line)" />
-                        <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-muted)" }} minTickGap={28} dy={6} />
-                        <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-muted)" }} width={54} tickFormatter={(value) => `₱${value.toLocaleString("en-PH")}`} />
+                        <CartesianGrid vertical={false} stroke="var(--color-chart-grid)" />
+                        <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }} minTickGap={28} dy={6} />
+                        <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--color-chart-axis)" }} width={54} tickFormatter={(value) => `₱${value.toLocaleString("en-PH")}`} />
                         <Tooltip content={<RevenueTooltip />} cursor={{ stroke: "var(--color-border)" }} />
-                        <Line type="monotone" dataKey="value" stroke="var(--color-success)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+                        <Line type="monotone" dataKey="value" stroke="var(--color-success)" strokeWidth={2.5} strokeLinecap="round" dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--color-surface-white)" }} isAnimationActive={false} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
                 </section>
+              </div>
 
-                <aside className="panel snapshot-inventory">
-                  <h3>Inventory now</h3>
-                  <dl>
-                    <div><dt>Products listed</dt><dd>{stats.products.toLocaleString("en-PH")}</dd></div>
-                    <div><dt>Below 10 in stock</dt><dd>{stats.lowStock.toLocaleString("en-PH")}</dd></div>
-                  </dl>
-                  <h3>Orders to handle</h3>
-                  <Link className="snapshot-queue" to="/orders?status=Pending"><strong>{stats.actionableOrders.pending}</strong> Awaiting a decision</Link>
-                  <Link className="snapshot-queue" to="/orders?status=Accepted"><strong>{stats.actionableOrders.accepted}</strong> Ready to prepare</Link>
-                </aside>
-                <div className="snapshot-bottom">
+              <div className="snapshot-bottom">
+                <TopProductsChart products={stats.topProducts} />
+                <RevenueMixPanel products={stats.topProducts} />
+              </div>
+
+              <div className="snapshot-lower">
+                <RecentActivity key={activeBusinessId} entries={stats.recentActivity} />
                 <section className="panel">
                   <div className="panel-head">
                     <div>
-                      <h3>Top products by units sold</h3>
-                      <span className="panel-sub">Accepted, preparing, shipped or delivered orders. Pending, cancelled and returned orders are excluded.</span>
+                      <h2>Inventory health</h2>
+                      <span className="panel-sub">Current stock · Below 10 units counts as low</span>
                     </div>
                   </div>
-                  {stats.topProducts.length === 0 ? (
-                    <p className="panel-empty">No product sales to rank in this period.</p>
-                  ) : (
-                    <table className="dashboard-table" aria-label="Top products by units sold">
-                      <thead><tr><th scope="col">Product</th><th scope="col">Units</th><th scope="col">Order value</th></tr></thead>
-                      <tbody>
-                        {stats.topProducts.map((product) => (
-                          <tr key={`${product.name}-${product.sku}`}>
-                            <th scope="row">
-                              {product.name}
-                              {product.sku && <small>{product.sku}</small>}
-                            </th>
-                            <td>{product.sold.toLocaleString("en-PH")}</td>
-                            <td>{peso(product.revenue)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
+                  <StockHealthDonut products={stats.products} lowStock={stats.lowStock} />
                 </section>
-                  <RecentActivity key={activeBusinessId} entries={stats.recentActivity} />
-                </div>
               </div>
-            </>
+            </div>
           )}
         </section>
 
