@@ -80,9 +80,12 @@
     margin-top: 16px;
   }
 
-  .admin-form-error {
-    color: #c0392b;
-    font-size: 0.85rem;
+  .admin-form-actions > .ui-alert-banner {
+    min-width: 0;
+  }
+
+  .admin-form-actions > button {
+    flex-shrink: 0;
   }
 
   .admin-form-success {

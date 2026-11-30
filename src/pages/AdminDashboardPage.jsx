@@ -128,6 +128,7 @@ export default function AdminDashboardPage() {
   const [formError, setFormError] = useState(null);
   const [creating, setCreating] = useState(false);
   const [lookupId, setLookupId] = useState("");
+  const [lookupError, setLookupError] = useState("");
   const [confirm, setConfirm] = useState(null);
   const [operations, setOperations] = useState(null);
   const [operationsError, setOperationsError] = useState(null);
@@ -208,7 +209,12 @@ export default function AdminDashboardPage() {
   function submitLookup(event) {
     event.preventDefault();
     const parcelId = lookupId.trim().toUpperCase();
-    if (parcelId) navigate(`/logistics/${encodeURIComponent(parcelId)}`);
+    if (!parcelId) {
+      setLookupError("Enter a parcel ID.");
+      return;
+    }
+    setLookupError("");
+    navigate(`/logistics/${encodeURIComponent(parcelId)}`);
   }
 
   function requestToggleUserActive(entry) {
@@ -338,7 +344,7 @@ export default function AdminDashboardPage() {
         <section className="admin-section">
           <div className="admin-section-head"><h2>Customer Service Tools</h2></div>
           <div className="cs-tools-grid">
-            <form className="admin-create-form" onSubmit={submitLookup}>
+            <form className="admin-create-form" onSubmit={submitLookup} noValidate>
               <h3 className="cs-tool-title">Find a parcel</h3>
               <div className="admin-form-grid">
                 <label>
@@ -347,6 +353,7 @@ export default function AdminDashboardPage() {
                 </label>
               </div>
               <div className="admin-form-actions">
+                {lookupError && <AlertBanner variant="error">{lookupError}</AlertBanner>}
                 <Button type="submit" variant="primary">Open parcel</Button>
               </div>
             </form>
@@ -369,7 +376,7 @@ export default function AdminDashboardPage() {
             <label><span>Full name</span><input type="text" value={form.full_name} onChange={(event) => updateForm("full_name", event.target.value)} placeholder="Jane Dela Cruz" /></label><label><span>Email</span><input type="email" value={form.email} onChange={(event) => updateForm("email", event.target.value)} placeholder="user@linko.test" /></label><label><span>Password</span><input type="password" value={form.password} onChange={(event) => updateForm("password", event.target.value)} placeholder="Temporary password" /></label><label><span>Role</span><select value={form.kind} onChange={(event) => updateForm("kind", event.target.value)}>{USER_KINDS.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}</select></label>
             {form.kind === "logistics_coordinator" ? <label><span>Business</span><select value={form.business_id} onChange={(event) => updateForm("business_id", event.target.value)}><option value="">Select a business…</option>{businessOptions.map((business) => <option key={business.business_id} value={business.business_id}>{business.business_name}</option>)}</select></label> : null}
             {form.kind === "courier" ? <><label><span>Phone</span><input type="text" value={form.phone_number} onChange={(event) => updateForm("phone_number", event.target.value)} placeholder="+639170000000" /></label><label><span>Vehicle</span><input type="text" value={form.vehicle_type} onChange={(event) => updateForm("vehicle_type", event.target.value)} placeholder="Motorcycle" /></label><label><span>Branch</span><select value={form.assigned_branch_id} onChange={(event) => updateForm("assigned_branch_id", event.target.value)}><option value="">No branch</option>{branches.map((branch) => <option key={branch.branch_id} value={branch.branch_id}>{branch.branch_name}</option>)}</select></label></> : null}
-            </div><div className="admin-form-actions">{formError ? <span className="admin-form-error" role="alert">{formError}</span> : null}<Button type="submit" variant="primary" disabled={creating}>{creating ? "Creating…" : "Create user"}</Button></div></form>
+            </div><div className="admin-form-actions">{formError && <AlertBanner variant="error">{formError}</AlertBanner>}<Button type="submit" variant="primary" disabled={creating}>{creating ? "Creating…" : "Create user"}</Button></div></form>
           </details>
           {mutationError?.section === "users" && <AlertBanner variant="error">{mutationError.message}</AlertBanner>}
           {usersResource.error ? <div className="page-empty admin-error">Could not load users: {usersResource.error.message}</div> : null}

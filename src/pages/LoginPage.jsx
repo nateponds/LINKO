@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { defaultPathForSession, landingPathForUser } from "../auth/roleAccess";
 import AuthVisualPanel from "../components/ui/AuthVisualPanel";
+import AlertBanner from "../components/ui/AlertBanner";
 import "./LoginPage.css";
 
 export default function LoginPage() {
@@ -96,7 +97,7 @@ export default function LoginPage() {
                 </button>
               </label>
 
-              {submitError && <p className="auth-error" role="alert">{submitError}</p>}
+              {submitError && <AlertBanner variant="error">{submitError}</AlertBanner>}
 
               <button type="submit" className="auth-submit" disabled={submitting}>
                 {submitting ? "Logging in..." : "Log in"}
