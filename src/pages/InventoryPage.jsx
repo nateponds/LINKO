@@ -7,6 +7,7 @@ import AppLayout from "../layouts/AppLayout";
 import { useAuth } from "../auth/AuthProvider";
 import { apiGet, apiSend } from "../lib/api";
 import { peso } from "../lib/format";
+import Modal from "../components/ui/Modal";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
@@ -224,17 +225,21 @@ export default function InventoryPage() {
     setModalOpen(true);
   }
 
-  const productDialogRef = useRef(null);
   const productNameRef = useRef(null);
+  const stockDialogRef = useRef(null);
+  const stockOpenerRef = useRef(null);
+  const stockInputRef = useRef(null);
   useDialogFocus({
-    open: modalOpen,
-    dialogRef: productDialogRef,
-    initialFocusRef: productNameRef,
-    onEscape: closeModal,
+    open: !!stockPopover,
+    dialogRef: stockDialogRef,
+    initialFocusRef: stockInputRef,
+    returnFocusRef: stockOpenerRef,
+    onEscape: () => setStockPopover(null),
+    closeOnBack: true,
   });
 
   function closeModal() {
-    if (saving) return;
+    if (saving) return false;
     setModalOpen(false);
   }
 
@@ -310,6 +315,7 @@ export default function InventoryPage() {
 
   /* ===== stock inline-edit popover ===== */
   function openStockEditor(item, anchor, focus = "exact") {
+    stockOpenerRef.current = document.activeElement;
     setStockError(null);
     setStockPopover({
       rowId: item.product_id,
@@ -657,130 +663,135 @@ export default function InventoryPage() {
         {expiryProduct && expiryProduct.contextBusinessId === activeBusinessId && <InventoryExpiry key={`${activeBusinessId}-${expiryProduct.product_id}`} product={expiryProduct} businessId={ownBusinessId} onClose={() => setExpiryProduct(null)} onChanged={() => setExpiryRevision((value) => value + 1)} />}
 
         {/* ===== Add/Edit item modal ===== */}
-        <div className={`modal-overlay${modalOpen ? " open" : ""}`} inert={!modalOpen}>
-          <div className="modal-box" ref={productDialogRef} role="dialog" aria-modal="true" aria-labelledby="product-dialog-title" tabIndex={-1}>
-            <button type="button" className="modal-close" aria-label="Close product form" onClick={closeModal}>
-              <X size={18} />
-            </button>
-            <h2 id="product-dialog-title">{editingId ? "Edit product" : "Add product"}</h2>
-            <form onSubmit={handleFormSubmit}>
-              <fieldset disabled={saving || !!createdProductId} className="product-fields">
-              <label>
-                SKU (optional)
-                <input
-                  type="text"
-                  value={formData.sku}
-                  onChange={(e) => handleFormChange("sku", e.target.value)}
-                />
-              </label>
+        <Modal
+          open={modalOpen}
+          title={editingId ? "Edit product" : "Add product"}
+          onClose={closeModal}
+          initialFocusRef={productNameRef}
+          size="sm"
+          className="inventory-product-modal"
+        >
+          <form onSubmit={handleFormSubmit}>
+            <fieldset disabled={saving || !!createdProductId} className="product-fields">
+            <label>
+              SKU (optional)
+              <input
+                type="text"
+                value={formData.sku}
+                onChange={(e) => handleFormChange("sku", e.target.value)}
+              />
+            </label>
 
-              <label>
-                Name
-                <input
-                  type="text"
-                  required
-                  ref={productNameRef}
-                  value={formData.name}
-                  onChange={(e) => handleFormChange("name", e.target.value)}
-                />
-              </label>
+            <label>
+              Name
+              <input
+                type="text"
+                required
+                ref={productNameRef}
+                value={formData.name}
+                onChange={(e) => handleFormChange("name", e.target.value)}
+              />
+            </label>
 
-              <label>
-                Price (₱)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  required
-                  value={formData.price}
-                  onChange={(e) => handleFormChange("price", e.target.value)}
-                />
-              </label>
+            <label>
+              Price (₱)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                required
+                value={formData.price}
+                onChange={(e) => handleFormChange("price", e.target.value)}
+              />
+            </label>
 
-              <label>
-                Category
-                <select
-                  value={formData.category_id}
-                  onChange={(e) =>
-                    handleFormChange("category_id", e.target.value)
-                  }
-                >
-                  <option value="">No category</option>
-                  {categories.map((c) => (
-                    <option key={c.category_id} value={c.category_id}>
-                      {c.category_name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <label>
+              Category
+              <select
+                value={formData.category_id}
+                onChange={(e) =>
+                  handleFormChange("category_id", e.target.value)
+                }
+              >
+                <option value="">No category</option>
+                {categories.map((c) => (
+                  <option key={c.category_id} value={c.category_id}>
+                    {c.category_name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-              <label>
-                Stock
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={formData.stock}
-                  onChange={(e) => handleFormChange("stock", e.target.value)}
-                />
-              </label>
+            <label>
+              Stock
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={formData.stock}
+                onChange={(e) => handleFormChange("stock", e.target.value)}
+              />
+            </label>
 
-              <label>
-                Image URL (optional)
-                <input
-                  type="text"
-                  value={formData.image_url}
-                  onChange={(e) =>
-                    handleFormChange("image_url", e.target.value)
-                  }
-                />
-              </label>
+            <label>
+              Image URL (optional)
+              <input
+                type="text"
+                value={formData.image_url}
+                onChange={(e) =>
+                  handleFormChange("image_url", e.target.value)
+                }
+              />
+            </label>
 
-              <label>
-                Description (optional)
-                <textarea
-                  rows="3"
-                  value={formData.description}
-                  onChange={(e) =>
-                    handleFormChange("description", e.target.value)
-                  }
-                />
-              </label>
+            <label>
+              Description (optional)
+              <textarea
+                rows="3"
+                value={formData.description}
+                onChange={(e) =>
+                  handleFormChange("description", e.target.value)
+                }
+              />
+            </label>
 
-              </fieldset>
-              {!editingId && <div className="initial-expiry">
-                <label className="initial-expiry-toggle"><input type="checkbox" checked={includeBatch} disabled={saving || !!createdProductId} onChange={(e) => setIncludeBatch(e.target.checked)} /> Add expiry details (optional)</label>
-                {includeBatch && <fieldset disabled={saving} className="product-fields">
-                  <p>Expiry batches do not change the product stock quantity.</p>
-                  <label>Batch / lot number<input required maxLength={100} value={batch.batch_number} onChange={(e) => setBatch({ ...batch, batch_number: e.target.value })} /></label>
-                  <label>Manufactured on (optional)<input type="date" max={batch.expires_on || undefined} value={batch.manufactured_on} onChange={(e) => setBatch({ ...batch, manufactured_on: e.target.value })} /></label>
-                  <label>Received on (defaults to today)<input type="date" value={batch.received_on} onChange={(e) => setBatch({ ...batch, received_on: e.target.value })} /></label>
-                  <label>Expires on<input type="date" required min={batch.manufactured_on || undefined} value={batch.expires_on} onChange={(e) => setBatch({ ...batch, expires_on: e.target.value })} /></label>
-                  <label>Notes (optional)<textarea maxLength={1000} value={batch.notes} onChange={(e) => setBatch({ ...batch, notes: e.target.value })} /></label>
-                </fieldset>}
-              </div>}
-              {formError && <p className="grid-empty" role="alert">{formError}</p>}
+            </fieldset>
+            {!editingId && <div className="initial-expiry">
+              <label className="initial-expiry-toggle"><input type="checkbox" checked={includeBatch} disabled={saving || !!createdProductId} onChange={(e) => setIncludeBatch(e.target.checked)} /> Add expiry details (optional)</label>
+              {includeBatch && <fieldset disabled={saving} className="product-fields">
+                <p>Expiry batches do not change the product stock quantity.</p>
+                <label>Batch / lot number<input required maxLength={100} value={batch.batch_number} onChange={(e) => setBatch({ ...batch, batch_number: e.target.value })} /></label>
+                <label>Manufactured on (optional)<input type="date" max={batch.expires_on || undefined} value={batch.manufactured_on} onChange={(e) => setBatch({ ...batch, manufactured_on: e.target.value })} /></label>
+                <label>Received on (defaults to today)<input type="date" value={batch.received_on} onChange={(e) => setBatch({ ...batch, received_on: e.target.value })} /></label>
+                <label>Expires on<input type="date" required min={batch.manufactured_on || undefined} value={batch.expires_on} onChange={(e) => setBatch({ ...batch, expires_on: e.target.value })} /></label>
+                <label>Notes (optional)<textarea maxLength={1000} value={batch.notes} onChange={(e) => setBatch({ ...batch, notes: e.target.value })} /></label>
+              </fieldset>}
+            </div>}
+            {formError && <p className="grid-empty" role="alert">{formError}</p>}
 
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={closeModal}
-                  disabled={saving}
-                >
-                  {createdProductId ? "Close" : "Cancel"}
-                </button>
-                <button type="submit" className="btn-primary" disabled={saving}>
-                  {saving ? "Saving…" : editingId ? "Save changes" : "Save product"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={closeModal}
+                disabled={saving}
+              >
+                {createdProductId ? "Close" : "Cancel"}
+              </button>
+              <button type="submit" className="btn-primary" disabled={saving}>
+                {saving ? "Saving…" : editingId ? "Save changes" : "Save product"}
+              </button>
+            </div>
+          </form>
+        </Modal>
 
         {/* ===== Stock inline-edit popover ===== */}
         {stockPopover && (
           <div
+            ref={stockDialogRef}
+            role="dialog"
+            aria-labelledby="stock-popover-title"
+            tabIndex={-1}
             className={`stock-popover open${stockPopover.top == null ? " centered" : ""}`}
             style={
               stockPopover.top == null
@@ -788,10 +799,15 @@ export default function InventoryPage() {
                 : { top: stockPopover.top, left: stockPopover.left }
             }
           >
-            <p className="stock-popover-title">
-              {stockPopover.productName}
-              <span>On hand: {stockPopover.current}</span>
-            </p>
+            <div className="stock-popover-header">
+              <p id="stock-popover-title" className="stock-popover-title">
+                {stockPopover.productName}
+                <span>On hand: {stockPopover.current}</span>
+              </p>
+              <button type="button" className="ui-modal__close" aria-label="Close stock editor" onClick={() => setStockPopover(null)}>
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
             <label>
               Exact quantity
               <input
@@ -799,7 +815,7 @@ export default function InventoryPage() {
                 min="0"
                 step="1"
                 value={stockPopover.exact}
-                autoFocus={stockPopover.focus === "exact"}
+                ref={stockPopover.focus === "exact" ? stockInputRef : undefined}
                 onChange={(e) =>
                   setStockPopover((p) => ({ ...p, exact: e.target.value }))
                 }
@@ -818,7 +834,7 @@ export default function InventoryPage() {
                 step="1"
                 placeholder="Add to on hand"
                 value={stockPopover.received}
-                autoFocus={stockPopover.focus === "received"}
+                ref={stockPopover.focus === "received" ? stockInputRef : undefined}
                 onChange={(e) =>
                   setStockPopover((p) => ({ ...p, received: e.target.value }))
                 }

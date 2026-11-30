@@ -1107,15 +1107,22 @@
     letter-spacing: 0.06em;
   }
 
-  .footer-col a,
-  .footer-support-link {
+  .footer-col a {
     display: block;
     padding: 5px 0;
-    border: 0;
-    background: none;
     color: rgba(237, 242, 255, 0.55);
     text-decoration: none;
     font-size: 0.8rem;
+  }
+
+  .footer-support-link {
+    display: block;
+    padding: 0.5rem 0;
+    border: 0;
+    background: none;
+    color: var(--color-surface-white);
+    text-decoration: underline;
+    font-size: 0.85rem;
     text-align: left;
     cursor: pointer;
   }
@@ -1129,6 +1136,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.75rem;
     max-width: var(--layout-max-width);
     margin: 0 auto;
     padding: 18px var(--layout-gutter) 0;
@@ -1487,7 +1495,6 @@
   .app-layout { background: #f5f7fa; }
   .seller-sidebar > .seller-wordmark, .seller-sidebar > .seller-business, .seller-sidebar > nav, .seller-sidebar > .seller-marketplace { display: none; }
   .header-nav { background: white; border-bottom: 1px solid #e4e8ee; }
-  .app-footer { display: none; }
   .inventory-container, .table-card { box-shadow: none; border: 1px solid #e4e8ee; border-radius: 10px; }
   .inventory-table-wrap table thead { background: #f8fafc; }
   .page-head { border-bottom: 0; }
