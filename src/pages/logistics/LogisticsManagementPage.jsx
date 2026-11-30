@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import AppLayout from "../../layouts/AppLayout";
-import MapPicker from "../../components/ui/MapPicker";
+import BranchFields from "../../features/logistics/BranchFields";
+import { EMPTY_BRANCH, branchProblems, branchPayload } from "../../features/logistics/branchForm";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import PaginationControls from "../../components/ui/PaginationControls";
 import SearchField from "../../components/ui/SearchField";
@@ -16,26 +17,11 @@ import { LogisticsNotice } from "./LogisticsStates";
 import { ListRowsSkeleton } from "../../components/ui/pageSkeletons";
 import "./LogisticsManagementPage.css";
 
-const EMPTY_BRANCH = { branch_name: "", contact_number: "", province: "", city_municipality: "", barangay: "", street_address: "", postal_code: "" };
 const EMPTY_COURIER = { phone_number: "", vehicle_type: "", assigned_branch_id: "" };
 const EMPTY_TIER = { tier_name: "", base_fee: "", base_rate_per_kg: "", rate_per_km: "", estimated_days: "" };
 
 function trimmed(value) {
   return String(value ?? "").trim();
-}
-
-function branchProblems(form, { coordinates = false } = {}) {
-  const problems = [];
-  if (!trimmed(form.branch_name)) problems.push("Branch name is required.");
-  if (!trimmed(form.contact_number)) problems.push("Contact number is required.");
-  if (!trimmed(form.province)) problems.push("Province is required.");
-  if (!trimmed(form.city_municipality)) problems.push("City or municipality is required.");
-  if (coordinates) {
-    const lat = trimmed(form.latitude);
-    const lng = trimmed(form.longitude);
-    if ((lat === "") !== (lng === "")) problems.push("Provide both latitude and longitude, or neither.");
-  }
-  return problems;
 }
 
 function courierProblems(form) {
@@ -101,20 +87,6 @@ function ListState({ resource, items, query, label, onClear, onRetry, children }
   return children;
 }
 
-function BranchFields({ form, onChange, invalid }) {
-  return (
-    <>
-      <input aria-label="Branch name" aria-invalid={invalid} placeholder="Branch name" required value={form.branch_name} onChange={(event) => onChange({ branch_name: event.target.value })} />
-      <input aria-label="Contact number" aria-invalid={invalid} placeholder="Contact number" required value={form.contact_number} onChange={(event) => onChange({ contact_number: event.target.value })} />
-      <input aria-label="Province" aria-invalid={invalid} placeholder="Province" required value={form.province} onChange={(event) => onChange({ province: event.target.value })} />
-      <input aria-label="City or municipality" aria-invalid={invalid} placeholder="City or municipality" required value={form.city_municipality} onChange={(event) => onChange({ city_municipality: event.target.value })} />
-      <input aria-label="Barangay" placeholder="Barangay" value={form.barangay} onChange={(event) => onChange({ barangay: event.target.value })} />
-      <input aria-label="Street address" placeholder="Street address" value={form.street_address} onChange={(event) => onChange({ street_address: event.target.value })} />
-      <input aria-label="Postal code" placeholder="Postal code" value={form.postal_code} onChange={(event) => onChange({ postal_code: event.target.value })} />
-    </>
-  );
-}
-
 export default function LogisticsManagementPage() {
   const { hasAnyRole } = useAuth();
   const branchesList = useListUrlState({ prefix: "branches" });
@@ -136,7 +108,7 @@ export default function LogisticsManagementPage() {
   const [branchErrorScope, setBranchErrorScope] = useState(null);
   const [submittingBranch, setSubmittingBranch] = useState(false);
   const [editingBranchId, setEditingBranchId] = useState(null);
-  const [branchForm, setBranchForm] = useState({ ...EMPTY_BRANCH, latitude: "", longitude: "" });
+  const [branchForm, setBranchForm] = useState(EMPTY_BRANCH);
   const [togglingBranchId, setTogglingBranchId] = useState(null);
   const [courierError, setCourierError] = useState(null);
   const [courierErrorScope, setCourierErrorScope] = useState(null);
@@ -219,18 +191,8 @@ export default function LogisticsManagementPage() {
     }
     setSubmittingBranch(true);
     setBranchError(null);
-    const body = {
-      ...newBranch,
-      branch_name: trimmed(newBranch.branch_name),
-      contact_number: trimmed(newBranch.contact_number),
-      province: trimmed(newBranch.province),
-      city_municipality: trimmed(newBranch.city_municipality),
-      barangay: trimmed(newBranch.barangay),
-      street_address: trimmed(newBranch.street_address),
-      postal_code: trimmed(newBranch.postal_code),
-    };
     try {
-      await apiSend("/api/branches", { body });
+      await apiSend("/api/branches", { body: branchPayload(newBranch) });
       setNewBranch(EMPTY_BRANCH);
       branchesResource.reload();
       void reloadBranchOptions();
@@ -260,30 +222,17 @@ export default function LogisticsManagementPage() {
 
   async function handleEditBranchSubmit(event) {
     event.preventDefault();
-    const problems = branchProblems(branchForm, { coordinates: true });
+    const problems = branchProblems(branchForm);
     if (problems.length) {
       reportBranchError("edit", problemText(problems));
       return;
     }
     setSubmittingBranch(true);
     setBranchError(null);
-    const lat = trimmed(branchForm.latitude);
-    const lng = trimmed(branchForm.longitude);
     try {
       await apiSend(`/api/branches/${editingBranchId}`, {
         method: "PATCH",
-        body: {
-          ...branchForm,
-          branch_name: trimmed(branchForm.branch_name),
-          contact_number: trimmed(branchForm.contact_number),
-          province: trimmed(branchForm.province),
-          city_municipality: trimmed(branchForm.city_municipality),
-          barangay: trimmed(branchForm.barangay),
-          street_address: trimmed(branchForm.street_address),
-          postal_code: trimmed(branchForm.postal_code),
-          latitude: lat === "" ? null : Number(lat),
-          longitude: lng === "" ? null : Number(lng),
-        },
+        body: branchPayload(branchForm),
       });
       setEditingBranchId(null);
       branchesResource.reload();
@@ -451,7 +400,7 @@ export default function LogisticsManagementPage() {
           <section className="management-section">
             <h2>Branches</h2>
             <form className="logistics-form-card management-form" onSubmit={handleAddBranch} noValidate>
-              <BranchFields form={newBranch} invalid={branchErrorScope === "create"} onChange={(patch) => setNewBranch({ ...newBranch, ...patch })} />
+              <BranchFields form={newBranch} invalid={branchErrorScope === "create"} onChange={(patch) => setNewBranch((current) => ({ ...current, ...patch }))} />
               {branchErrorScope === "create" && branchError ? <p className="logistics-form-error" role="alert">{branchError}</p> : null}
               <button type="submit" disabled={submittingBranch}><Plus size={16} /> {submittingBranch && !editingBranchId ? "Adding…" : "Add Branch"}</button>
             </form>
@@ -471,12 +420,7 @@ export default function LogisticsManagementPage() {
                         {editing ? (
                           <form className="logistics-edit-form" onSubmit={handleEditBranchSubmit} noValidate>
                             <p className="management-editing-label">Editing {branch.branch_name}</p>
-                            <BranchFields form={branchForm} invalid={branchErrorScope === "edit"} onChange={(patch) => setBranchForm({ ...branchForm, ...patch })} />
-                            <MapPicker latitude={branchForm.latitude} longitude={branchForm.longitude} onChange={({ latitude, longitude }) => setBranchForm((current) => ({ ...current, latitude: String(latitude), longitude: String(longitude) }))} />
-                            <div className="management-coordinate-grid">
-                              <input aria-label="Latitude" type="number" step="any" min="-90" max="90" placeholder="Latitude" value={branchForm.latitude} onChange={(event) => setBranchForm({ ...branchForm, latitude: event.target.value })} />
-                              <input aria-label="Longitude" type="number" step="any" min="-180" max="180" placeholder="Longitude" value={branchForm.longitude} onChange={(event) => setBranchForm({ ...branchForm, longitude: event.target.value })} />
-                            </div>
+                            <BranchFields form={branchForm} invalid={branchErrorScope === "edit"} onChange={(patch) => setBranchForm((current) => ({ ...current, ...patch }))} />
                             {branchErrorScope === "edit" && branchError ? <p className="logistics-form-error" role="alert">{branchError}</p> : null}
                             <div className="logistics-edit-actions">
                               <button type="submit" className="logistics-save-btn" disabled={submittingBranch} aria-label="Save branch"><Check size={16} /></button>

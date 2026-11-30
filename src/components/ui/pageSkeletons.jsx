@@ -53,29 +53,6 @@ export function CardGridSkeleton({
   );
 }
 
-export function SupplierCardGridSkeleton({
-  count = 8,
-  label = "Loading suppliers",
-  gridClassName = "skeleton-supplier-grid",
-}) {
-  return (
-    <SkeletonStatus label={label}>
-      <div className={gridClassName}>
-        {bars(count).map((index) => (
-          <div className="skeleton-card" key={index}>
-            <Skeleton height={180} radius={0} />
-            <div className="skeleton-card-body">
-              <Skeleton height={16} width="70%" />
-              <Skeleton height={12} width="48%" />
-              <Skeleton height={12} width="40%" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </SkeletonStatus>
-  );
-}
-
 export function WholesalerRowSkeleton({
   count = 4,
   label = "Loading wholesalers",

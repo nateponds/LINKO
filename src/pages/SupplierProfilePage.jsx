@@ -16,6 +16,7 @@ import { apiGet } from "../lib/api";
 import { bannersForProducts } from "../lib/productBanners";
 import ProductDetailModal from "../components/ui/ProductDetailModal";
 import ProductCard from "../features/products/ProductCard";
+import { WholesalerAvatar } from "../features/suppliers/WholesalerCard";
 import { SupplierProfileSkeleton } from "../components/ui/pageSkeletons";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
@@ -261,12 +262,7 @@ export default function SupplierProfilePage() {
       <div className={`supplier-profile-page${activeTab === "products" ? " supplier-profile-page--products" : ""}`}>
         <section className="profile-bar">
           <div className="profile-info">
-            <div className="circle-btn">
-              <img
-                src="https://images.unsplash.com/photo-1534723452862-4c874018d66d?auto=format&fit=crop&q=80&w=160"
-                alt={`${supplier?.business_name ?? "Supplier"} profile photo`}
-              />
-            </div>
+            <WholesalerAvatar name={supplier?.business_name} className="supplier-profile-avatar" />
             <div className="profile-text">
               <div className="supplier-name">
                 <span>{supplier?.business_name ?? "Supplier"}</span>
@@ -281,7 +277,6 @@ export default function SupplierProfilePage() {
               </div>
             </div>
           </div>
-
         </section>
 
         <div className="supplier-profile-tools">

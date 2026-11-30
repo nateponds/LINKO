@@ -1,52 +1,17 @@
 import "./SupplierDiscoveryPage.css";
 import { useEffect, useState } from "react";
-import { ArrowRight, BadgeCheck } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
 import MarketplaceResults from "../features/search/MarketplaceResults";
 import MarketplaceSearch from "../features/search/MarketplaceSearch.jsx";
 import SupplierGrid from "../features/suppliers/SupplierGrid";
+import WholesalerCard from "../features/suppliers/WholesalerCard";
 import MarketplaceProductCard from "../features/products/MarketplaceProductCard";
 import { apiGet } from "../lib/api";
 import { imageForCategory } from "../lib/categoryImages";
 import { normalizePage } from "../features/suppliers/marketplacePagination";
 import { CardGridSkeleton, WholesalerRowSkeleton } from "../components/ui/pageSkeletons";
-
-const AVATAR_PALETTE = [
-  "var(--color-primary)",
-  "var(--color-accent-dark)",
-  "var(--color-sunset)",
-  "var(--color-plum)",
-];
-
-function WholesalerCard({ supplier, index }) {
-  const initial = supplier.business_name?.charAt(0).toUpperCase() ?? "?";
-  const accent = AVATAR_PALETTE[index % AVATAR_PALETTE.length];
-
-  return (
-    <Link to={`/suppliers/${supplier.business_id}`} className="home-wholesaler-card">
-      <span
-        className="home-wholesaler-avatar"
-        style={{
-          background: `color-mix(in srgb, ${accent} 14%, white)`,
-          color: accent,
-        }}
-      >
-        {initial}
-      </span>
-      <span className="home-wholesaler-info">
-        <span className="home-wholesaler-name">
-          <span className="home-wholesaler-name-text">{supplier.business_name}</span>
-          {supplier.is_verified && <BadgeCheck size={15} className="verified-badge" />}
-        </span>
-        <span className="home-wholesaler-meta">
-          {supplier.product_count} product{supplier.product_count === 1 ? "" : "s"}
-        </span>
-      </span>
-      <ArrowRight size={16} className="home-wholesaler-arrow" />
-    </Link>
-  );
-}
 
 function SupplierDiscoveryPage() {
   const [searchParams] = useSearchParams();
@@ -137,8 +102,8 @@ function SupplierDiscoveryPage() {
                   <h2>Wholesalers to know</h2>
                 </div>
                 <div className="home-wholesaler-row">
-                  {topWholesalers.map((supplier, index) => (
-                    <WholesalerCard supplier={supplier} index={index} key={supplier.business_id} />
+                  {topWholesalers.map((supplier) => (
+                    <WholesalerCard supplier={supplier} key={supplier.business_id} />
                   ))}
                 </div>
               </section>
@@ -169,7 +134,7 @@ function SupplierDiscoveryPage() {
             </div>
           </>
         )}
-        {query ? <MarketplaceResults ProductCardComponent={MarketplaceProductCard} /> : <SupplierGrid />}
+        {query ? <MarketplaceResults ProductCardComponent={MarketplaceProductCard} SupplierCardComponent={WholesalerCard} /> : <SupplierGrid />}
       </div>
     </AppLayout>
   );

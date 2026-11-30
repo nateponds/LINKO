@@ -25,6 +25,7 @@ function toForm(data) {
 }
 
 const formsEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const INITIAL_MAP_STATUS = import.meta.env.VITE_MAPBOX_TOKEN ? "loading" : "no-token";
 
 export default function LocationModal({ open, onClose, onSaved, address = null }) {
   const { activeBusiness, refreshAuth } = useAuth();
@@ -36,7 +37,7 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
   
-  const [mapStatus, setMapStatus] = useState(import.meta.env.VITE_MAPBOX_TOKEN ? "loading" : "no-token");
+  const [mapStatus, setMapStatus] = useState(INITIAL_MAP_STATUS);
   const [confirmClose, setConfirmClose] = useState(false);
 
   const modalRef = useRef(null);
@@ -152,7 +153,10 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
             <h3>Discard unsaved changes?</h3>
             <p>You have made changes to your location that haven't been saved.</p>
             <div className="settings-modal-confirm-actions">
-              <button className="settings-btn settings-btn-outline" onClick={() => setConfirmClose(false)}>
+              <button className="settings-btn settings-btn-outline" onClick={() => {
+                setMapStatus(INITIAL_MAP_STATUS);
+                setConfirmClose(false);
+              }}>
                 Keep editing
               </button>
               <button className="settings-btn settings-btn-danger" onClick={() => {
@@ -201,7 +205,7 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
                   </div>
                 </div>
 
-                {mapStatus !== "ready" && (
+                {(mapStatus === "failed" || mapStatus === "no-token") && (
                   <>
                     <div className="settings-modal-coords">
                       <div className="settings-field-group">
@@ -216,9 +220,8 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
                       </div>
                     </div>
                     <p className="settings-modal-hint">
-                      Pick on the map or enter coordinates directly - both or
-                      neither. Clearing both unpins the business and re-enables the
-                      reminder.
+                      Enter both coordinates or leave both blank. Clearing both
+                      unpins the business.
                     </p>
                   </>
                 )}
@@ -234,10 +237,7 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
                     type="button"
                     onClick={handleClearPin}
                     className="settings-btn settings-btn-danger"
-                    disabled={
-                      (form.latitude === "" && form.longitude === "") ||
-                      (form.latitude === savedForm.latitude && form.longitude === savedForm.longitude)
-                    }
+                    disabled={form.latitude === "" && form.longitude === ""}
                   >
                     Clear Pin
                   </button>
