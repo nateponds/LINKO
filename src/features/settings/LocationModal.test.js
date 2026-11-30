@@ -14,3 +14,9 @@ test("location modal footer buttons share one size and keep the clear-pin guard"
   assert.match(modal, /disabled=\{form\.latitude === "" && form\.longitude === ""\}/);
   assert.doesNotMatch(modal, /form\.latitude === savedForm\.latitude/);
 });
+
+test("location modal close guard keeps its original callback dependencies", async () => {
+  const modal = await readFile(new URL("./LocationModal.jsx", import.meta.url), "utf8");
+  assert.match(modal, /\}, \[dirty, onClose\]\);/);
+  assert.doesNotMatch(modal, /\[dirty, onClose, setConfirmClose\]/);
+});

@@ -1,5 +1,21 @@
 import { allowedNext, selectableTrackingStatuses } from "../../lib/statusWorkflow.js";
 
+const ACTION_LABELS = {
+  "Picked Up": "Confirm pickup",
+  "Arrived at Branch": "Record branch arrival",
+  "Departed Branch": "Record branch departure",
+  "Out for Delivery": "Start delivery",
+  "Delivery Failed": "Report delivery issue",
+  "Out for Return": "Start return to sender",
+  Delivered: "Mark delivered",
+  Returned: "Confirm returned",
+};
+
+export function trackingActionLabel(status, currentStatus) {
+  if (status === "Out for Delivery" && currentStatus === "Delivery Failed") return "Retry delivery";
+  return ACTION_LABELS[status] ?? status;
+}
+
 export function nextStatusesForRole(currentStatus, returnTriggered, canUpdateAssignment) {
   return canUpdateAssignment
     ? selectableTrackingStatuses(currentStatus, true, returnTriggered)

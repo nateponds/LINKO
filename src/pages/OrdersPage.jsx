@@ -97,6 +97,9 @@ export default function OrdersPage() {
   const pageData = resource.data ?? resource.staleData;
   const orders = pageData?.items ?? null;
   const pagination = pageData?.pagination ?? null;
+  const hasPurchases = orders?.some((order) => activeBusinessId === order.buyer_business_id);
+  const hasSales = orders?.some((order) => activeBusinessId !== order.buyer_business_id);
+  const partnerColumnLabel = hasPurchases && hasSales ? "Seller / Customer" : hasSales ? "Customer" : "Seller";
   const [updatingId, setUpdatingId] = useState(null);
   const [actionError, setActionError] = useState(null);
 
@@ -149,6 +152,7 @@ export default function OrdersPage() {
       message: isReject
         ? `Reject order #${order.order_id} from ${order.buyer_business_name ?? "this buyer"} for ${peso(order.total)}? This cannot be undone.`
         : `Cancel order #${order.order_id} with ${order.wholesaler_business_name ?? "this seller"} for ${peso(order.total)}? This cannot be undone.`,
+      cancelLabel: "Keep order",
       confirmLabel: isReject ? "Reject order" : "Cancel order",
       onConfirm: () => { void updateOrderStatus(order.order_id, action.nextStatus); },
     });
@@ -231,6 +235,7 @@ export default function OrdersPage() {
             onSubmit={search.submit}
             onClear={() => search.submit("", { replace: true })}
             label="Search orders"
+            clearLabel="Clear search"
             placeholder="Search order no., customer, seller, invoice"
           />
         </div>
@@ -271,7 +276,7 @@ export default function OrdersPage() {
                       type="button"
                       onClick={() => list.update({ q: "", filters: { status: "" } })}
                     >
-                      Clear filters
+                      {list.q ? "Clear search" : "Clear filters"}
                     </button>
                   )}
                 </div>
@@ -288,7 +293,7 @@ export default function OrdersPage() {
                       <thead>
                         <tr>
                           <th scope="col">Order</th>
-                          <th scope="col">Business</th>
+                          <th scope="col">{partnerColumnLabel}</th>
                           <th scope="col" className="table-status">Status</th>
                           <th scope="col" className="order-number-cell">Total</th>
                           <th scope="col">Actions</th>
@@ -416,6 +421,7 @@ export default function OrdersPage() {
           title={confirm?.title}
           message={confirm?.message}
           confirmLabel={confirm?.confirmLabel}
+          cancelLabel={confirm?.cancelLabel}
           onConfirm={() => { confirm?.onConfirm?.(); setConfirm(null); }}
           onCancel={() => setConfirm(null)}
         />

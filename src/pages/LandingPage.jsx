@@ -46,7 +46,7 @@ const PERKS = [
 function LandingBanner({ banner, destination, className = "", priority = false }) {
   const { background, color, ...position } = banner.button;
   const to = destination?.path ?? "/register";
-  const label = destination?.label ?? "Register";
+  const label = destination?.label ?? "Create account";
 
   return (
     <section className={`home-banner ${className}`.trim()}>
@@ -129,7 +129,7 @@ export default function LandingPage() {
             ) : (
               <>
                 <Link className="landing-login" to="/login">Log in</Link>
-                <Link className="btn-primary" to="/register">Register</Link>
+                <Link className="btn-primary" to="/register">Create account</Link>
               </>
             )}
           </div>
@@ -153,7 +153,7 @@ export default function LandingPage() {
                   ) : (
                     <>
                       <Link className="btn-primary" to="/register">
-                        Register <ArrowRight size={18} aria-hidden="true" />
+                        Create account <ArrowRight size={18} aria-hidden="true" />
                       </Link>
                       <Link className="btn-secondary" to="/login">Log in</Link>
                     </>
@@ -224,7 +224,7 @@ export default function LandingPage() {
                 <Link to={destination.path}>{destination.label}</Link>
               ) : (
                 <>
-                  <Link to="/register">Register</Link>
+                  <Link to="/register">Create account</Link>
                   <Link to="/login">Log in</Link>
                 </>
               )}
@@ -232,7 +232,7 @@ export default function LandingPage() {
             {!signedIn && (
               <div className="footer-col">
                 <h4>Suppliers</h4>
-                <Link to="/register">Become a supplier</Link>
+                <Link to="/register">Create account</Link>
               </div>
             )}
           </div>

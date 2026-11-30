@@ -350,7 +350,7 @@ export default function AdminDashboardPage() {
               </div>
             </form>
             <div className="cs-tool-card">
-              <h3 className="cs-tool-title">Reassign courier</h3>
+              <h3 className="cs-tool-title">Parcel and logistics shortcuts</h3>
               <p className="cs-tool-text">Open a parcel to update its courier assignment.</p>
               <div className="cs-tool-links">
                 <Link to="/logistics">Parcel list</Link>

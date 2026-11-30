@@ -161,7 +161,9 @@ export default function InvoicePage() {
         const data = await apiGet(`/api/invoices/${encodeURIComponent(invoiceId)}`);
         if (active) setInvoice(data);
       } catch (caughtError) {
-        if (active) setErrorInvoice(caughtError.message);
+        if (active) {
+          setErrorInvoice(caughtError.status === 404 ? "Could not find that invoice." : "Could not load invoice.");
+        }
       } finally {
         if (active) setLoadingInvoice(false);
       }
@@ -193,23 +195,9 @@ export default function InvoicePage() {
     <AppLayout>
       <div className="invoice-page">
         {invoiceId && <div className="invoice-subbar">
-          {invoiceId ? (
-            <button className="back-btn" onClick={handleBack}>
-              <ArrowLeft size={15} /> Back
-            </button>
-          ) : (
-            <div />
-          )}
-          <div className="invoice-subbar-right">
-            <span className="tracking-label">
-              {invoiceId ? "Invoice No." : "Invoices"}
-            </span>
-            <span className="tracking-number">
-              {invoiceId
-                ? (invoice?.invoice_number ?? `#${invoiceId}`)
-                : `${listPagination?.total_items ?? 0} visible`}
-            </span>
-          </div>
+          <button className="back-btn" onClick={handleBack}>
+            <ArrowLeft size={15} /> Back
+          </button>
         </div>}
 
         {!invoiceId ? (
@@ -228,6 +216,7 @@ export default function InvoicePage() {
                   onSubmit={search.submit}
                   onClear={() => search.submit("", { replace: true })}
                   label="Search invoices"
+                  clearLabel="Clear search"
                   placeholder="Search invoice, order, buyer, seller"
                 />
                 <FileText size={24} aria-hidden="true" />
@@ -307,7 +296,7 @@ export default function InvoicePage() {
           </div>
         ) : errorInvoice && !loadingInvoice ? (
           <div className="invoice-error">
-            We couldn't find that invoice: {errorInvoice}
+            {errorInvoice}
           </div>
         ) : loadingInvoice && !invoice ? (
           <InvoiceDetailSkeleton />
@@ -315,9 +304,9 @@ export default function InvoicePage() {
           <div className="invoice-wrap" aria-busy={loadingInvoice}>
             <aside className="parties">
               <div className="party-card">
-                <div className="shop-name">
-                  {invoice?.invoice_number ?? "-"}
-                </div>
+                <h1 className="invoice-title">
+                  Invoice {invoice?.invoice_number ?? `#${invoiceId}`}
+                </h1>
 
                 <div className="party-block">
                   <span className="field-label">Buyer Business</span>
@@ -369,9 +358,9 @@ export default function InvoicePage() {
               <div className="status-head">
                 <div>
                   <span className="status-eyebrow">Invoice order status</span>
-                  <h1 className="status-title">
+                  <h2 className="status-title">
                     {statusLabel(invoice?.order_status)}
-                  </h1>
+                  </h2>
                   <span className="status-sub">
                     Issued {shortDate(invoice?.issued_at)} for order #
                     {invoice?.order_id ?? "-"}

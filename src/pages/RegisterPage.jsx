@@ -96,7 +96,7 @@ export default function RegisterPage() {
                   type="email"
                   required
                   autoComplete="email"
-                  placeholder="Email"
+                  placeholder="you@business.com"
                   value={form.email}
                   onChange={(event) => setField("email", event.target.value)}
                 />
@@ -130,7 +130,7 @@ export default function RegisterPage() {
                   required
                   minLength={8}
                   autoComplete="new-password"
-                  placeholder="Confirm Password"
+                  placeholder="Confirm password"
                   value={form.confirm_password}
                   onChange={(event) => setField("confirm_password", event.target.value)}
                 />
