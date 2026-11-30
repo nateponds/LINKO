@@ -119,5 +119,6 @@
   }
   .expandable-row-panel { display: block; }
   .expandable-row-panel > td { display: block; width: 100%; }
+  .app-shell .orders-page .data-table .expandable-row-panel > td { padding-inline: 16px; }
   .expandable-row .status { white-space: normal; }
 }

@@ -147,6 +147,7 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+    min-width: 0;
   }
 
   .parcel-card {
@@ -180,6 +181,7 @@
   .field-value {
     font-size: 0.92rem;
     color: var(--color-text);
+    overflow-wrap: anywhere;
   }
 
   .field-value.muted {
@@ -396,7 +398,7 @@
 
   @media (max-width: 900px) {
     .parcel-wrap {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
@@ -569,6 +571,7 @@
     padding: 14px 16px;
     border-radius: 10px;
     background: var(--color-surface);
+    overflow-wrap: anywhere;
   }
 
   .parcel-route-summary strong,
