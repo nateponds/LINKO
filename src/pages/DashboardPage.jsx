@@ -310,7 +310,7 @@ export default function DashboardPage() {
                   <div className="panel-head">
                     <div>
                       <h2>Inventory health</h2>
-                      <span className="panel-sub">Current stock · Below 10 units counts as low</span>
+                      <span className="panel-sub">Current stock · Needs restocking (0–10)</span>
                     </div>
                   </div>
                   <StockHealthDonut products={stats.products} lowStock={stats.lowStock} />

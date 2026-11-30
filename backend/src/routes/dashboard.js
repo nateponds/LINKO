@@ -47,11 +47,14 @@ router.get("/dashboard", requireAuth, requireAnyRole(["wholesaler"]), async (req
         FROM orders o
        WHERE ${orderScope} AND o.created_at >= ${windowStart}`;
 
+    // Restocking cohort mirrors the /inventory?stock=attention drilldown:
+    // active products with 0-10 units (zero-stock stays included). Soft-deleted
+    // products drop out of both counters.
     const lowStockQuery =
-      "SELECT COUNT(*) AS val FROM products WHERE business_id = $1 AND stock_quantity < 10";
+      "SELECT COUNT(*) AS val FROM products WHERE business_id = $1 AND is_active = TRUE AND stock_quantity <= 10";
 
     const productsQuery =
-      "SELECT COUNT(*) AS val FROM products WHERE business_id = $1";
+      "SELECT COUNT(*) AS val FROM products WHERE business_id = $1 AND is_active = TRUE";
 
     // Orders per bucket across the whole window; generate_series fills the
     // quiet buckets with zero so the chart never has gaps.

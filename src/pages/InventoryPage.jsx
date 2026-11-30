@@ -32,6 +32,16 @@ const EMPTY_FORM = {
 const EMPTY_BATCH = { batch_number: "", manufactured_on: "", received_on: "", expires_on: "", notes: "" };
 const EMPTY_FILTERS = { category: "", priceMin: "", priceMax: "", stock: "" };
 
+// URL ?stock= values map 1:1 onto the allowlisted /api/products stock_status
+// filters; "attention" is the dashboard restocking cohort (0–10, active only).
+// Unknown URL values fail closed: only own properties are mapped.
+const STOCK_FILTER_MAP = {
+  in: "in_stock",
+  low: "low_stock",
+  out: "out_of_stock",
+  attention: "attention",
+};
+
 function statusFor(status) {
   if (status === "out_of_stock")
     return { label: "Out of Stock", cls: "out-of-stock" };
@@ -96,7 +106,9 @@ export default function InventoryPage() {
       category_id: activeFilters.category,
       min_price: activeFilters.priceMin,
       max_price: activeFilters.priceMax,
-      stock_status: activeFilters.stock === "in" ? "in_stock" : activeFilters.stock === "low" ? "low_stock" : activeFilters.stock === "out" ? "out_of_stock" : undefined,
+      stock_status: Object.hasOwn(STOCK_FILTER_MAP, activeFilters.stock)
+        ? STOCK_FILTER_MAP[activeFilters.stock]
+        : undefined,
     });
     try {
       if (products.length) setFetching(true);
@@ -124,29 +136,22 @@ export default function InventoryPage() {
       return;
     }
     try {
-      const [low, out] = await Promise.all([
-        apiGet(apiPath("/api/products", {
-          business_id: ownBusinessId,
-          stock_status: "low_stock",
-          limit: 50,
-        })),
-        apiGet(apiPath("/api/products", {
-          business_id: ownBusinessId,
-          stock_status: "out_of_stock",
-          limit: 50,
-        })),
-      ]);
-      const lowPage = normalizePage(low);
-      const outPage = normalizePage(out);
-      const items = [...outPage.items, ...lowPage.items].sort((a, b) => {
+      // One "attention" request covers the whole restocking cohort (0–10),
+      // so the banner always reconciles with the dashboard restocking count
+      // and its /inventory?stock=attention drilldown.
+      const attention = await apiGet(apiPath("/api/products", {
+        business_id: ownBusinessId,
+        stock_status: "attention",
+        limit: 50,
+      }));
+      const attentionPage = normalizePage(attention);
+      const items = [...attentionPage.items].sort((a, b) => {
         const byQty = Number(a.stock_quantity) - Number(b.stock_quantity);
         if (byQty !== 0) return byQty;
         return String(a.product_name).localeCompare(String(b.product_name));
       });
       setLowStockItems(items);
-      setLowStockTotal(
-        Number(lowPage.pagination.total_items) + Number(outPage.pagination.total_items),
-      );
+      setLowStockTotal(Number(attentionPage.pagination.total_items));
     } catch {
       setLowStockItems([]);
       setLowStockTotal(0);
@@ -387,6 +392,9 @@ export default function InventoryPage() {
   /* ===== filter panel ===== */
   function handleFilterBtnClick(e) {
     e.stopPropagation();
+    // Seed the draft from the active (URL) filters so deep links like
+    // /inventory?stock=attention show their selection when the panel opens.
+    if (!filterPanelOpen) setDraftFilters(activeFilters);
     setFilterPanelOpen((v) => !v);
   }
 
@@ -501,6 +509,7 @@ export default function InventoryPage() {
                     <option value="in">In Stock</option>
                     <option value="low">Low on Stock</option>
                     <option value="out">Out of Stock</option>
+                    <option value="attention">Needs restocking (0–10)</option>
                   </select>
                 </div>
                 <div className="filter-actions">

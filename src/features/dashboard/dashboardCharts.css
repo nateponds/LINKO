@@ -65,6 +65,21 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Legend and footnote drilldowns mirror the linked snapshot-metric counts:
+   primary color, underline only on hover/keyboard focus. */
+.dchart-legend a,
+.dchart-legend-foot a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.dchart-legend a:hover,
+.dchart-legend a:focus-visible,
+.dchart-legend-foot a:hover,
+.dchart-legend-foot a:focus-visible {
+  text-decoration: underline;
+}
+
 .dchart-legend-foot {
   margin: 10px 0 0;
   color: var(--color-muted);

@@ -1,12 +1,16 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { Link } from "react-router-dom";
 import { buildStockHealth } from "./chartData";
 import { sharePercent } from "./dashboardFormat";
 import "./dashboardCharts.css";
 
 const STOCK_SLICES = [
   { key: "healthy", name: "Healthy stock", fill: "var(--color-success)" },
-  { key: "low", name: "Below 10 in stock", fill: "var(--color-warning)" },
+  { key: "low", name: "Needs restocking (0–10)", fill: "var(--color-warning)" },
 ];
+
+// The restocking slice is the same cohort as /inventory?stock=attention.
+const RESTOCKING_HREF = "/inventory?stock=attention";
 
 function StockTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
@@ -67,17 +71,30 @@ export default function StockHealthDonut({ products, lowStock }) {
         </p>
       </div>
       <ul className="dchart-legend">
-        {STOCK_SLICES.map((slice) => (
-          <li key={slice.key}>
-            <span className={`dchart-swatch tone-${slice.key}`} aria-hidden="true" />
-            <span className="dchart-legend-name">{slice.name}</span>
-            <span className="dchart-legend-share">
-              {(slice.key === "low" ? health.low : health.healthy).toLocaleString("en-PH")}
-            </span>
-          </li>
-        ))}
+        {STOCK_SLICES.map((slice) => {
+          const count = (slice.key === "low" ? health.low : health.healthy).toLocaleString("en-PH");
+          return (
+            <li key={slice.key}>
+              <span className={`dchart-swatch tone-${slice.key}`} aria-hidden="true" />
+              <span className="dchart-legend-name">{slice.name}</span>
+              {slice.key === "low" ? (
+                <Link
+                  className="dchart-legend-share dchart-legend-link"
+                  to={RESTOCKING_HREF}
+                  aria-label={`${count} products need restocking (0–10), view them in inventory`}
+                >
+                  {count}
+                </Link>
+              ) : (
+                <span className="dchart-legend-share">{count}</span>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      <p className="dchart-legend-foot">{health.total.toLocaleString("en-PH")} products listed</p>
+      <p className="dchart-legend-foot">
+        <Link to="/inventory">{health.total.toLocaleString("en-PH")} products listed</Link>
+      </p>
     </div>
   );
 }

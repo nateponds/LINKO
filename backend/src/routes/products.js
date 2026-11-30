@@ -178,10 +178,17 @@ router.get("/products", requireAuth, requireAnyRole(MARKETPLACE_ROLES), async (r
       out_of_stock: "p.stock_quantity = 0",
       low_stock: "p.stock_quantity BETWEEN 1 AND 10",
       in_stock: "p.stock_quantity > 10",
+      // Dashboard restocking cohort: active products at or below the
+      // restock threshold, zero-stock included. Restricted to is_active so
+      // the drilldown always reconciles with the dashboard restocking count.
+      attention: "p.is_active = TRUE AND p.stock_quantity <= 10",
     };
     if (stockStatus !== undefined) {
       if (!Object.hasOwn(stockConditions, stockStatus)) {
-        throw createHttpError(400, "stock_status must be out_of_stock, low_stock, or in_stock");
+        throw createHttpError(
+          400,
+          "stock_status must be out_of_stock, low_stock, in_stock, or attention",
+        );
       }
       conditions.push(stockConditions[stockStatus]);
     }
