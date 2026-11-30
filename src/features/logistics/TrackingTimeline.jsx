@@ -1,4 +1,4 @@
-import { trackingLocationText } from "../../lib/trackingTimeline";
+import { formatTrackingTimestamp, trackingLocationText } from "../../lib/trackingTimeline";
 import "./TrackingTimeline.css";
 
 /* Tracking history list shared by the operator parcel detail page and the
@@ -6,17 +6,6 @@ import "./TrackingTimeline.css";
    sends the history oldest first. Display rules (handled-by branch, deliver-to
    destination address) live in lib/trackingTimeline.js - see
    docs/API_CONTRACTS.md §3.2/§3.6. */
-
-const longDate = (iso) =>
-  iso
-    ? new Date(iso).toLocaleString("en-PH", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "-";
 
 export default function TrackingTimeline({ parcel }) {
   const timeline = parcel?.tracking_history
@@ -39,7 +28,7 @@ export default function TrackingTimeline({ parcel }) {
               <div className="tl-content">
                 <span className="tl-title">{step.status_update}</span>
                 <span className="tl-meta">
-                  {longDate(step.scanned_at)}
+                  {formatTrackingTimestamp(step.scanned_at)}
                   {locationText ? ` - ${locationText}` : ""}
                   {step.courier_name ? ` - ${step.courier_name}` : ""}
                 </span>

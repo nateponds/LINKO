@@ -386,8 +386,8 @@
   }
 
   .form-error {
-    background: #fdeaea;
-    color: #c0392b;
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
     padding: 12px 18px;
     border-radius: 10px;
     font-size: 0.88rem;
@@ -395,7 +395,7 @@
   }
 
   .form-note {
-    color: var(--color-text-muted);
+    color: var(--color-muted);
     font-size: 0.9rem;
     margin: 0;
   }
