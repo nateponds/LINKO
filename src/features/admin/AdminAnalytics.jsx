@@ -9,6 +9,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import AlertBanner from "../../components/ui/AlertBanner";
+import Button from "../../components/ui/Button";
 import { apiGet } from "../../lib/api";
 import { peso } from "../../lib/format";
 import {
@@ -105,12 +107,12 @@ export default function AdminAnalytics() {
       </div>
 
       {current.error ? (
-        <div className="page-empty admin-error" role="alert">
-          Could not load analytics: {current.error.message}{" "}
-          <button type="button" className="admin-action-btn" onClick={retry}>
-            Retry
-          </button>
-        </div>
+        <AlertBanner
+          variant="error"
+          action={<Button variant="outline" size="sm" onClick={retry}>Try again</Button>}
+        >
+          Could not load analytics: {current.error.message}
+        </AlertBanner>
       ) : loading ? (
         <p className="admin-analytics-loading">Loading analytics…</p>
       ) : (
@@ -170,7 +172,6 @@ export default function AdminAnalytics() {
               <BarChart
                 data={trendPoints}
                 margin={{ top: 8, right: 8, bottom: 0, left: -16 }}
-                isAnimationActive={false}
               >
                 <CartesianGrid stroke="var(--color-chart-grid)" vertical={false} />
                 <XAxis
