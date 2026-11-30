@@ -1,30 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { BadgeCheck, MapPin, Package, Search } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Search } from "lucide-react";
 import PaginationControls from "../../components/ui/PaginationControls";
 import { apiGet } from "../../lib/api";
-import { hueOf, imageForSupplier, initialOf } from "../../lib/categoryImages";
 import { readListUrlState, updateListUrlState } from "../../lib/pagination";
 import { apiPath, normalizePage, shouldClampPage } from "../../lib/marketplacePagination";
 import { normalizeSearchQuery, searchParamsWithoutQuery } from "./marketplaceSearch.js";
 
-function SupplierImage({ businessId, businessName }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) {
-    return (
-      <div className="supplier-box-image supplier-box-image--monogram" style={{ "--avatar-hue": hueOf(businessName) }} aria-hidden="true">
-        {initialOf(businessName)}
-      </div>
-    );
-  }
-  return (
-    <div className="supplier-box-image">
-      <img src={imageForSupplier(businessId)} alt="" onError={() => setFailed(true)} />
-    </div>
-  );
-}
-
-function MarketplaceResults({ ProductCardComponent }) {
+function MarketplaceResults({ ProductCardComponent, SupplierCardComponent }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const q = normalizeSearchQuery(searchParams.get("q") ?? "");
   const category = searchParams.get("category") ?? "";
@@ -161,19 +144,9 @@ function MarketplaceResults({ ProductCardComponent }) {
             {suppliers.length === 0 ? (
               <p className="grid-empty">No suppliers match “{q}”{scope}.</p>
             ) : (
-              <div className="content-grid marketplace-results__suppliers">
+              <div className="home-wholesaler-row">
                 {suppliers.map((supplier) => (
-                  <Link to={`/suppliers/${supplier.business_id}`} className="supplier-box" key={supplier.business_id}>
-                    <SupplierImage businessId={supplier.business_id} businessName={supplier.business_name} />
-                    <div className="supplier-box-info">
-                      <h3>
-                        <span className="supplier-box-name" title={supplier.business_name}>{supplier.business_name}</span>
-                        {supplier.is_verified && <BadgeCheck size={16} className="verified-badge" aria-label="Verified" />}
-                      </h3>
-                      <p className="supplier-box-meta"><MapPin size={14} /> {supplier.city_municipality ?? supplier.city ?? "-"}</p>
-                      <p className="supplier-box-meta"><Package size={14} /> {supplier.product_count} product{supplier.product_count === 1 ? "" : "s"}</p>
-                    </div>
-                  </Link>
+                  <SupplierCardComponent supplier={supplier} key={supplier.business_id} />
                 ))}
               </div>
             )}

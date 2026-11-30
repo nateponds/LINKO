@@ -1,11 +1,5 @@
 /* Discovery (home) page content styles; the shared shell lives in assets/css/shell.css. */
 .discovery-page {
-  /* //added colors */
-  --color-sunset: #f2843c;
-  --color-sunset-dark: #c96420;
-  --color-plum: #7c5cbf;
-  --color-plum-dark: #5a3f96;
-
   max-width: var(--layout-max-width);
   margin: 0 auto;
   padding-bottom: 48px;
@@ -136,196 +130,12 @@
   /* ------------------------------------------------------------------ */
   .home-wholesaler-row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
     gap: 14px;
   }
 
-  .home-wholesaler-card {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    background: white;
-    border: 1px solid #e8edf5;
-    border-radius: 12px;
-    padding: 16px 18px;
-    text-decoration: none;
-    color: inherit;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease,
-      transform 0.15s ease;
-  }
-
-  .home-wholesaler-card:hover {
-    border-color: #c4cfe2;
-    box-shadow: 0 8px 20px rgba(23, 33, 61, 0.1);
-    transform: translateY(-2px);
-  }
-
-  .home-wholesaler-avatar {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 800;
-    font-size: 1.15rem;
-    flex-shrink: 0;
-  }
-
-  .home-wholesaler-info {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-  }
-
-  .home-wholesaler-name {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-    font-weight: 700;
-    font-size: 0.92rem;
-    color: var(--color-primary-dark);
-  }
-
-  .home-wholesaler-name-text {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .home-wholesaler-name .verified-badge {
-    color: var(--color-accent-dark);
-    flex-shrink: 0;
-  }
-
-  .home-wholesaler-meta {
-    font-size: 0.78rem;
-    color: var(--color-muted);
-  }
-
-  .home-wholesaler-arrow {
-    margin-left: auto;
-    color: var(--color-muted);
-    opacity: 0;
-    transform: translateX(-4px);
-    transition: opacity 0.15s ease, transform 0.15s ease;
-    flex-shrink: 0;
-  }
-
-  .home-wholesaler-card:hover .home-wholesaler-arrow {
-    opacity: 1;
-    transform: translateX(0);
-    color: var(--color-primary);
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* Supplier directory grid (existing)                                   */
-  /* ------------------------------------------------------------------ */
-  .content-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    gap: 20px;
+  .supplier-directory-grid {
     padding: 20px var(--layout-gutter) 32px;
-  }
-
-  /* supplier cards are router links; keep the card look */
-  a.supplier-box {
-    display: flex;
-    flex-direction: column;
-    background: white;
-    border: 1px solid #e8edf5;
-    border-radius: 12px;
-    overflow: hidden;
-    text-decoration: none;
-    color: inherit;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease,
-      transform 0.15s ease;
-  }
-
-  a.supplier-box:hover {
-    border-color: #c4cfe2;
-    box-shadow: 0 8px 20px rgba(23, 33, 61, 0.1);
-    transform: translateY(-2px);
-  }
-
-  .supplier-box-image {
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    background: var(--color-primary-soft);
-    overflow: hidden;
-  }
-
-  .supplier-box-image--monogram {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: hsl(var(--avatar-hue, 220) 45% 92%);
-    color: hsl(var(--avatar-hue, 220) 55% 32%);
-    font-size: 3rem;
-    font-weight: 700;
-    line-height: 1;
-    user-select: none;
-  }
-
-  .supplier-box-image img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-  }
-
-  .supplier-box:hover .supplier-box-image img {
-    transform: none;
-  }
-
-  .supplier-box-info {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 16px 18px 18px;
-  }
-
-  .supplier-box-info h3 {
-    margin: 0;
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--color-primary-dark);
-    min-width: 0;
-
-    .verified-badge {
-      color: var(--color-accent-dark);
-      flex-shrink: 0;
-    }
-  }
-
-  .supplier-box-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .supplier-box-meta {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    font-size: 0.84rem;
-    color: var(--color-muted);
-    overflow-wrap: anywhere;
-  }
-
-  .supplier-box-meta svg {
-    flex-shrink: 0;
-    color: #8a94ab;
   }
 
   .grid-filter-bar {
@@ -425,10 +235,6 @@
     margin: 0;
   }
 
-  .marketplace-results__suppliers {
-    padding: 0;
-  }
-
   .marketplace-results__pagination {
     padding: 16px 0 0;
   }
@@ -454,10 +260,8 @@
       margin-right: 16px;
     }
 
-    .content-grid {
-      gap: 12px;
+    .supplier-directory-grid {
       padding: 16px;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .supplier-results__tools,
@@ -470,10 +274,6 @@
     .marketplace-results__empty {
       margin-left: 16px;
       margin-right: 16px;
-    }
-
-    .marketplace-results__suppliers {
-      padding: 0;
     }
   }
 

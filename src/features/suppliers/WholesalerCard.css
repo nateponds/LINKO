@@ -1,0 +1,84 @@
+.home-wholesaler-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--color-surface-white);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.home-wholesaler-card:hover {
+  border-color: #c4cfe2;
+  box-shadow: 0 8px 20px rgba(23, 33, 61, 0.1);
+  transform: translateY(-2px);
+}
+
+.wholesaler-avatar {
+  background: color-mix(in srgb, var(--wholesaler-accent) 14%, white);
+  color: var(--wholesaler-accent);
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.home-wholesaler-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.home-wholesaler-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--color-primary-dark);
+}
+
+.home-wholesaler-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-wholesaler-name .verified-badge {
+  color: var(--color-accent-dark);
+  flex-shrink: 0;
+}
+
+.home-wholesaler-meta {
+  overflow-wrap: anywhere;
+  font-size: 0.78rem;
+  color: var(--color-muted);
+}
+
+.home-wholesaler-arrow {
+  margin-left: auto;
+  color: var(--color-muted);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.home-wholesaler-card:hover .home-wholesaler-arrow {
+  opacity: 1;
+  transform: translateX(0);
+  color: var(--color-primary);
+}
