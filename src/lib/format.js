@@ -3,8 +3,11 @@
 export const statusClass = (status) =>
   (status || "unknown").toLowerCase().replace(/\s+/g, "-");
 
-export const peso = (n) =>
-  n == null ? "-" : `₱${Number(n).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`;
+export function peso(n) {
+  if (n == null) return "-";
+  const amount = Number(n).toLocaleString("en-PH", { minimumFractionDigits: 2 });
+  return amount.startsWith("-") ? `-₱${amount.slice(1)}` : `₱${amount}`;
+}
 
 export const shortDate = (iso) =>
   iso

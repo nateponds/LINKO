@@ -27,3 +27,16 @@ test("invoice totals derive to the centavo with no fee or a negative adjustment"
     total: "0.29",
   });
 });
+
+test("invoice totals leave the fee and adjustment unknown without an issued total", () => {
+  const items = [{ line_total: "10.00" }];
+  for (const total of [null, undefined]) {
+    assert.deepEqual(invoiceTotals({ items, total }), {
+      merchandiseSubtotal: 10,
+      deliveryFee: null,
+      adjustment: null,
+      total,
+    });
+  }
+  assert.equal(invoiceTotals({ items, total: 0 }).adjustment, -10);
+});
