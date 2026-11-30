@@ -1,31 +1,17 @@
-.support-modal-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(23, 33, 61, 0.45);
-  align-items: center;
-  justify-content: center;
-  z-index: 3000;
+/* Support opens from other dialogs (order tracking), so it sits on the confirm layer. */
+.ui-modal-backdrop.support-modal-backdrop {
+  z-index: var(--z-confirm);
 }
 
-.support-modal-overlay.open {
-  display: flex;
-}
-
-.support-modal-overlay .support-modal-box {
-  background: #fff;
-  border-radius: 14px;
-  box-shadow: 0 16px 48px rgba(23, 33, 61, 0.2);
-  padding: 32px 30px;
-  width: 100%;
+.ui-modal.support-modal-box {
   max-width: 420px;
-  position: relative;
-  max-height: 90vh;
-  overflow-y: auto;
+}
+
+.support-modal-box .ui-modal__body {
   text-align: center;
 }
 
-.support-modal-overlay .support-icon-wrapper {
+.support-modal-box .support-icon-wrapper {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -56,26 +42,20 @@
   100% { transform: scale(1) translateY(0) rotate(0deg); }
 }
 
-.support-modal-overlay .support-icon {
+.support-modal-box .support-icon {
   width: 32px;
   height: 32px;
   animation: supportIconRingPop 1.2s linear 0.2s 1 normal both;
 }
 
 
-.support-modal-overlay .support-modal-box h2 {
-  margin: 0 0 18px;
-  color: var(--color-primary-dark);
-  font-size: 1.15rem;
-}
-
-.support-modal-overlay .support-hotline {
+.support-modal-box .support-hotline {
   margin: 0 0 12px;
   font-size: 1.25rem;
   font-weight: 700;
 }
 
-.support-modal-overlay .support-hotline a {
+.support-modal-box .support-hotline a {
   color: var(--color-primary);
   text-decoration: underline;
   text-decoration-color: var(--color-accent);
@@ -83,33 +63,11 @@
   text-underline-offset: 4px;
 }
 
-.support-modal-overlay .support-blurb {
+.support-modal-box .support-blurb {
   margin: 0;
   color: var(--color-muted);
   font-size: 0.9rem;
   line-height: 1.5;
-}
-
-.support-modal-overlay .support-modal-actions {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 24px;
-}
-
-.support-modal-overlay .btn-secondary {
-  background: var(--color-primary);
-  color: #fff;
-  border: none;
-  padding: 10px 28px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: opacity 0.2s;
-}
-
-.support-modal-overlay .btn-secondary:hover {
-  opacity: 0.9;
 }
 
 /* In-page "Need help?" trigger (parcel detail + orders tracking modal). */
@@ -125,21 +83,4 @@
   font-size: 0.85rem;
   font-weight: 600;
   text-decoration: underline;
-}
-
-/* Makes a <button> sit inline with the footer's <Link> siblings. */
-.footer-support-link {
-  display: block;
-  background: none;
-  border: none;
-  padding: 5px 0;
-  cursor: pointer;
-  color: rgba(255, 255, 255, 0.85);
-  font-family: inherit;
-  font-size: 0.88rem;
-  text-align: left;
-}
-
-.footer-support-link:hover {
-  color: var(--color-accent);
 }

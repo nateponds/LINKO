@@ -1,19 +1,13 @@
-// Reusable confirmation dialog, extracted from the confirm pane inside
-// src/features/settings/LocationModal.jsx. It intentionally reuses the existing
-// settings.css classes (settings-modal-backdrop / -dialog / -body /
-// settings-modal-confirm / -confirm-actions / settings-btn*), plus a
-// .confirm-dialog* block in settings.css for the destructive-action styling
-// and the slide-from-bottom transition.
 // Callers own their own `open` state; there is no context or portal here.
 // ponytail: no `busy`/in-flight prop - every caller closes the dialog
 // synchronously in onConfirm, so it unmounts before a second click can land.
 // Add one only if a caller needs to keep the dialog open across an await.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useDialogFocus } from "./useDialogFocus";
 import { lockBodyScroll } from "../../lib/bodyScrollLock";
+import "./Modal.css";
 
-const TITLE_ID = "confirm-dialog-title";
 // Keep in sync with the .confirm-dialog slide-out duration in settings.css.
 const EXIT_MS = 200;
 
@@ -27,6 +21,7 @@ export default function ConfirmDialog({
   onCancel,
 }) {
   const dialogRef = useRef(null);
+  const titleId = useId();
   const cancelButtonRef = useRef(null);
   // Stay mounted for one animation after `open` flips false, so the dialog
   // can slide back out instead of vanishing. `closing` drives the exit class.
@@ -56,6 +51,7 @@ export default function ConfirmDialog({
     dialogRef,
     initialFocusRef: cancelButtonRef,
     onEscape: onCancel,
+    closeOnBack: true,
   });
 
   if (!open && !closing) return null;
@@ -66,28 +62,29 @@ export default function ConfirmDialog({
 
   return (
     <div
-      className={`settings-modal-backdrop confirm-dialog-backdrop${isClosing ? " is-closing" : ""}`}
+      className={`ui-modal-backdrop confirm-dialog-backdrop${isClosing ? " is-closing" : ""}`}
       onClick={(e) => {
         if (isClosing) return;
         if (e.target === e.currentTarget) onCancel?.();
       }}
     >
       <div
-        className={`settings-modal-dialog confirm-dialog${isClosing ? " is-closing" : ""}`}
+        className={`ui-modal confirm-dialog${isClosing ? " is-closing" : ""}`}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={TITLE_ID}
+        aria-labelledby={titleId}
         tabIndex="-1"
         ref={dialogRef}
       >
-        <div className="settings-modal-body settings-modal-confirm confirm-dialog-body">
+        <div className="ui-modal__body confirm-dialog-body">
           <span className="confirm-dialog-icon">
             <AlertTriangle size={40} strokeWidth={2.5} />
           </span>
-          <h3 id={TITLE_ID}>{title}</h3>
+          <h3 id={titleId}>{title}</h3>
           <p>{message}</p>
-          <div className="settings-modal-confirm-actions">
+          <div className="confirm-dialog-actions">
             <button
+              type="button"
               className="settings-btn settings-btn-outline"
               ref={cancelButtonRef}
               onClick={onCancel}
@@ -95,6 +92,7 @@ export default function ConfirmDialog({
               {cancelLabel}
             </button>
             <button
+              type="button"
               className="settings-btn settings-btn-danger"
               onClick={onConfirm}
             >

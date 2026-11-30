@@ -23,7 +23,7 @@ export default function InventoryExpiry({ product, onClose, businessId, revision
   const [form, setForm] = useState(EMPTY);
   const dialogRef = useRef(null);
   const closeRef = useRef(null);
-  useDialogFocus({ open: !!product, dialogRef, initialFocusRef: closeRef, onEscape: onClose });
+  useDialogFocus({ open: !!product, dialogRef, initialFocusRef: closeRef, onEscape: onClose, closeOnBack: true });
   useEffect(() => {
     if (product) return lockBodyScroll();
   }, [product]);

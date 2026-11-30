@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { registerDialogHistory } from "./dialogHistory";
 
 // Each registered dialog participates in one focus stack. CSS z-index decides
 // between different modal layers; registration order breaks ties for stacked
@@ -65,7 +66,7 @@ function getFocusableElements(dialog) {
   ).filter((element) => element.tabIndex >= 0 && isRendered(element));
 }
 
-function focusInside(entry, preferred = entry.initialFocusRef.current) {
+function focusInside(entry, preferred = entry.initialFocusRef?.current) {
   const dialog = entry.dialogRef.current;
   if (!dialog) return;
 
@@ -76,7 +77,7 @@ function focusInside(entry, preferred = entry.initialFocusRef.current) {
 }
 
 /** Keep focus in an open dialog and return it to a visible opener on close. */
-export function useDialogFocus({ open, dialogRef, initialFocusRef, returnFocusRef, onEscape }) {
+export function useDialogFocus({ open, dialogRef, initialFocusRef, returnFocusRef, onEscape, closeOnBack = false }) {
   const onEscapeRef = useRef(onEscape);
   useEffect(() => {
     onEscapeRef.current = onEscape;
@@ -96,6 +97,7 @@ export function useDialogFocus({ open, dialogRef, initialFocusRef, returnFocusRe
       zIndex: getOverlayZIndex(dialogRef.current),
     };
     openDialogs.push(entry);
+    const unregisterHistory = closeOnBack && registerDialogHistory(() => onEscapeRef.current?.());
 
     const handleFocusIn = (event) => {
       if (getTopDialog() !== entry) return;
@@ -140,6 +142,7 @@ export function useDialogFocus({ open, dialogRef, initialFocusRef, returnFocusRe
     if (getTopDialog() === entry) focusInside(entry);
 
     return () => {
+      if (unregisterHistory) unregisterHistory();
       document.removeEventListener("focusin", handleFocusIn, true);
       document.removeEventListener("keydown", handleKeyDown, true);
 
@@ -151,5 +154,5 @@ export function useDialogFocus({ open, dialogRef, initialFocusRef, returnFocusRe
         entry.opener.focus({ preventScroll: true });
       }
     };
-  }, [open, dialogRef, initialFocusRef, returnFocusRef]);
+  }, [open, dialogRef, initialFocusRef, returnFocusRef, closeOnBack]);
 }
