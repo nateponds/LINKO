@@ -183,7 +183,9 @@ router.get(
       // Keep $1 present in both the count and row queries even when no status
       // filter uses the warning window; later filters can then share one stable
       // parameter list without renumbering placeholders.
-      const conditions = ["$1::integer >= 0"];
+      // Batches of soft-deleted products stay stored for audit but never list,
+      // including under status=depleted and direct product_id lookups.
+      const conditions = ["$1::integer >= 0", "p.is_active = TRUE"];
 
       const rawBusinessId = readSingletonQueryString(req.query.business_id, "business_id");
       const requestedBusinessId = rawBusinessId === undefined

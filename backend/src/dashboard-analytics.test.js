@@ -189,3 +189,48 @@ test("dashboard product statuses and invoiced revenue trends reconcile", { skip:
     await pool.end();
   }
 });
+
+test("dashboard low-stock and product counts track the active restocking cohort", { skip: !hasDb }, async () => {
+  const cookie = await loginAs("wholesaler@linko.test");
+  const pool = createPool();
+  const unique = `STOCK-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const productIds = [];
+
+  try {
+    const { rows: [wholesaler] } = await pool.query(
+      `SELECT m.business_id
+         FROM users u
+         JOIN business_memberships m ON m.user_id = u.user_id
+        WHERE u.email = 'wholesaler@linko.test' AND m.role = 'wholesaler'`,
+    );
+
+    const before = await dashboard(cookie);
+
+    // Boundary cohort: 0, 9, and 10 units need restocking; 11 does not.
+    for (const quantity of [0, 9, 10, 11]) {
+      const inserted = await pool.query(
+        `INSERT INTO products (business_id, product_name, sku, unit_price, stock_quantity)
+         VALUES ($1, $2, $3, 1.25, $4)
+         RETURNING product_id`,
+        [wholesaler.business_id, `${unique}-${quantity}`, `${unique}-${quantity}`, quantity],
+      );
+      productIds.push(inserted.rows[0].product_id);
+    }
+
+    const withCohort = await dashboard(cookie);
+    assert.equal(withCohort.products, before.products + 4, "products counts every new active row");
+    assert.equal(withCohort.lowStock, before.lowStock + 3, "lowStock includes 0, 9, and 10 but not 11");
+
+    // Soft-deleting one low-stock product drops it from both counters.
+    await pool.query("UPDATE products SET is_active = FALSE WHERE product_id = $1", [productIds[1]]);
+
+    const afterSoftDelete = await dashboard(cookie);
+    assert.equal(afterSoftDelete.products, before.products + 3, "soft-deleted product leaves the products count");
+    assert.equal(afterSoftDelete.lowStock, before.lowStock + 2, "soft-deleted product leaves the lowStock count");
+  } finally {
+    for (const productId of productIds) {
+      await pool.query("DELETE FROM products WHERE product_id = $1", [productId]);
+    }
+    await pool.end();
+  }
+});

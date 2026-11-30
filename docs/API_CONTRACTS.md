@@ -99,7 +99,7 @@ object.
 
 | Endpoint | Filters and search fields | Stable ordering |
 | --- | --- | --- |
-| `GET /api/products` | `business_id` and `category_id` positive integers; `min_price`/`max_price` non-negative (`min_price <= max_price`); `stock_status` is `out_of_stock`, `low_stock`, or `in_stock`; `sort=name` (default) or `sort=featured`; `q` matches product name, SKU, or category name. | `name`: `product_name ASC, product_id ASC`; `featured`: verified wholesaler first, newest first, then product name and product ID. |
+| `GET /api/products` | `business_id` and `category_id` positive integers; `min_price`/`max_price` non-negative (`min_price <= max_price`); `stock_status` is `out_of_stock`, `low_stock`, `in_stock`, or `attention` (active products with 10 or fewer units — the dashboard restocking cohort); `sort=name` (default) or `sort=featured`; `q` matches product name, SKU, or category name. | `name`: `product_name ASC, product_id ASC`; `featured`: verified wholesaler first, newest first, then product name and product ID. |
 | `GET /api/suppliers` | `category_id` positive integer; `sort=name` (default) or `sort=featured`; `q` matches business name, address province, or address city/municipality. | `name`: `business_name ASC, business_id ASC`; `featured`: verified first, active-product count descending, business name, business ID. |
 | `GET /api/suppliers/:id/categories` | `q` matches category name. Missing/non-wholesaler supplier is `404`. | `name ASC, category_id ASC` |
 
@@ -277,6 +277,9 @@ warning window, and `fresh` after it. The warning window defaults to 30 days.
 
 - `GET /api/inventory-batches` — paginated list. Optional filters: `q`,
   `product_id`, `business_id` (must be the active business), `status`, and `days` (0–3650).
+  Every list (unfiltered and every `status`, including `depleted`) shows only
+  batches whose product is active (`is_active = TRUE`); batches of soft-deleted
+  products stay stored but never list.
 - `POST /api/inventory-batches` — requires `product_id`, `batch_number`, and
   `expires_on`; optionally accepts `manufactured_on`, `received_on`, and `notes`.
 - `PATCH /api/inventory-batches/:id` — updates batch metadata or accepts
@@ -293,8 +296,9 @@ List responses use the standard `items` / `pagination` envelope and include
 `expiry_window_days`. Dates and status use the database calendar date. Expiry
 checks are advisory; depletion and batch edits do not change product quantities
 or automatically allocate or block orders. Existing stock has no inferred
-expiry date until a batch is recorded. Soft-deleted products retain batch
-records for review; permanently deleting a product cascades to its batches.
+expiry date until a batch is recorded. Soft-deleted products keep their batch
+records stored, but those batches no longer appear in inventory-batches lists;
+permanently deleting a product cascades to its batches.
 
 ---
 
@@ -337,7 +341,7 @@ Supplier upgrade/application is not offered. Account type is chosen at `/api/aut
 
 ## 2b. Product & Category Domain (`/api/products`, `/api/categories`) - Milestone 2
 
-All endpoints require authentication (`401` unauthenticated). `stock_status` is derived, never stored: `out_of_stock` when `stock_quantity = 0`, `low_stock` at 1–10, `in_stock` above 10. `unit_price` is a decimal string (`NUMERIC(12,2)`).
+All endpoints require authentication (`401` unauthenticated). `stock_status` is derived, never stored: `out_of_stock` when `stock_quantity = 0`, `low_stock` at 1–10, `in_stock` above 10. The `stock_status=attention` query filter is not a derived value: it selects active products with 10 or fewer units (0–10), the dashboard restocking cohort. `unit_price` is a decimal string (`NUMERIC(12,2)`).
 
 **Product JSON shape (returned everywhere):**
 
