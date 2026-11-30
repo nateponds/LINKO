@@ -379,6 +379,10 @@
     cursor: default;
   }
 
+  .parcel-scan-jump {
+    display: none;
+  }
+
   .form-error {
     background: #fdeaea;
     color: #c0392b;
@@ -397,6 +401,16 @@
   @media (max-width: 900px) {
     .parcel-wrap {
       grid-template-columns: 1fr;
+    }
+
+    .parcel-scan-jump {
+      display: inline-flex;
+      min-height: 44px;
+    }
+
+    &.parcel-detail .update-status-form :is(select, input, .update-submit) {
+      min-height: 44px;
+      scroll-margin-block: 8px calc(var(--mobile-nav-height, 0px) + 8px);
     }
   }
 
