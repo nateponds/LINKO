@@ -1,5 +1,5 @@
-// Buyer-facing product detail modal, opened from the supplier profile grid or
-// deep-linked from the marketplace via ?product_id=. Surfaces products.description,
+// Buyer-facing product detail modal, opened from the supplier profile or
+// marketplace via ?product_id=. Surfaces products.description,
 // which until now was only ever visible to the owning wholesaler in Inventory.
 // Callers own `open` and all cart logic; this component only renders and reports
 // intent, mirroring the prop-driven contract of ConfirmDialog.
@@ -26,6 +26,7 @@ export default function ProductDetailModal({
   onQuantityChange,
   onAddToCart,
   onClose,
+  supplierLink,
 }) {
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
@@ -97,6 +98,7 @@ export default function ProductDetailModal({
               <h2 id={TITLE_ID} className="product-modal-name">
                 {product.product_name}
               </h2>
+              {supplierLink}
               <div className="product-modal-price">{peso(product.unit_price)}</div>
               <div className="product-modal-badges">
                 {(!isAvailable || product.stock_status === "low_stock") && (

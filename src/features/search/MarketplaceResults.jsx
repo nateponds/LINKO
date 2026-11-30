@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Search } from "lucide-react";
 import PaginationControls from "../../components/ui/PaginationControls";
@@ -7,7 +7,7 @@ import { readListUrlState, updateListUrlState } from "../../lib/pagination";
 import { apiPath, normalizePage, shouldClampPage } from "../../lib/marketplacePagination";
 import { normalizeSearchQuery, searchParamsWithoutQuery } from "./marketplaceSearch.js";
 
-function MarketplaceResults({ ProductCardComponent, SupplierCardComponent }) {
+function MarketplaceResults({ ProductCardComponent, SupplierCardComponent, onOpenProduct }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const q = normalizeSearchQuery(searchParams.get("q") ?? "");
   const category = searchParams.get("category") ?? "";
@@ -22,6 +22,13 @@ function MarketplaceResults({ ProductCardComponent, SupplierCardComponent }) {
   const [supplierPagination, setSupplierPagination] = useState({ page: supplierList.page, limit: supplierList.limit, total_items: 0, total_pages: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Modal-only URL changes should keep the result cards and their focus targets mounted.
+  const clampPage = useEffectEvent((prefix, page) => {
+    setSearchParams(updateListUrlState(searchParams, { page }, { prefix }), {
+      replace: true,
+    });
+  });
 
   useEffect(() => {
     if (!category) return undefined;
@@ -59,12 +66,12 @@ function MarketplaceResults({ ProductCardComponent, SupplierCardComponent }) {
         const nextSuppliers = normalizePage(supplierPage);
         if (shouldClampPage(nextProducts.pagination)) {
           clamped = true;
-          setSearchParams(updateListUrlState(searchParams, { page: nextProducts.pagination.total_pages }, { prefix: "product" }), { replace: true });
+          clampPage("product", nextProducts.pagination.total_pages);
           return;
         }
         if (shouldClampPage(nextSuppliers.pagination)) {
           clamped = true;
-          setSearchParams(updateListUrlState(searchParams, { page: nextSuppliers.pagination.total_pages }, { prefix: "supplier" }), { replace: true });
+          clampPage("supplier", nextSuppliers.pagination.total_pages);
           return;
         }
         setProducts(nextProducts.items);
@@ -81,7 +88,7 @@ function MarketplaceResults({ ProductCardComponent, SupplierCardComponent }) {
     return () => {
       cancelled = true;
     };
-  }, [categoryId, categoryReady, productList.limit, productList.page, q, searchParams, setSearchParams, supplierList.limit, supplierList.page]);
+  }, [categoryId, categoryReady, productList.limit, productList.page, q, supplierList.limit, supplierList.page]);
 
   function changeList(prefix, changes) {
     setSearchParams(updateListUrlState(searchParams, changes, { prefix }));
@@ -125,7 +132,9 @@ function MarketplaceResults({ ProductCardComponent, SupplierCardComponent }) {
               <p className="grid-empty">No products match “{q}”{scope}.</p>
             ) : (
               <div className="home-product-grid">
-                {products.map((product) => <ProductCardComponent product={product} key={product.product_id} />)}
+                {products.map((product) => (
+                  <ProductCardComponent product={product} onOpen={onOpenProduct} key={product.product_id} />
+                ))}
               </div>
             )}
             <PaginationControls

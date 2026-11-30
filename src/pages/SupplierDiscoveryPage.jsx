@@ -1,13 +1,14 @@
 import "./SupplierDiscoveryPage.css";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
 import MarketplaceResults from "../features/search/MarketplaceResults";
 import MarketplaceSearch from "../features/search/MarketplaceSearch.jsx";
 import SupplierGrid from "../features/suppliers/SupplierGrid";
 import WholesalerCard from "../features/suppliers/WholesalerCard";
 import MarketplaceProductCard from "../features/products/MarketplaceProductCard";
+import MarketplaceProductDetails from "../features/products/MarketplaceProductDetails";
 import { apiGet } from "../lib/api";
 import { imageForCategory } from "../lib/categoryImages";
 import { normalizePage } from "../features/suppliers/marketplacePagination";
@@ -15,6 +16,9 @@ import { CardGridSkeleton, WholesalerRowSkeleton } from "../components/ui/pageSk
 
 function SupplierDiscoveryPage() {
   const [searchParams] = useSearchParams();
+  const { hash, state } = useLocation();
+  const navigate = useNavigate();
+  const detailId = searchParams.get("product_id");
   const query = (searchParams.get("q") ?? "").trim();
   const isFiltered = query || searchParams.get("category");
 
@@ -54,6 +58,23 @@ function SupplierDiscoveryPage() {
     .sort((a, b) => (b.is_verified ? 1 : 0) - (a.is_verified ? 1 : 0))
     .slice(0, 4);
 
+  function openProduct(product) {
+    const id = String(product.product_id);
+    const next = new URLSearchParams(searchParams);
+    next.set("product_id", id);
+    navigate({ search: `?${next}`, hash }, { state: { marketplaceDetailId: id } });
+  }
+
+  function closeProduct() {
+    if (state?.marketplaceDetailId === detailId) {
+      navigate(-1);
+      return;
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("product_id");
+    navigate({ search: next.toString(), hash }, { replace: true });
+  }
+
   return (
     <AppLayout showSubNav showSearch showCategories SearchComponent={MarketplaceSearch}>
       <div className="discovery-page">
@@ -83,7 +104,7 @@ function SupplierDiscoveryPage() {
                 </div>
                 <div className="home-product-grid">
                   {featuredProducts.map((product) => (
-                    <MarketplaceProductCard product={product} withCart key={product.product_id} />
+                    <MarketplaceProductCard product={product} onOpen={openProduct} withCart key={product.product_id} />
                   ))}
                 </div>
               </section>
@@ -123,7 +144,7 @@ function SupplierDiscoveryPage() {
                 </div>
                 <div className="home-product-grid">
                   {moreProducts.map((product) => (
-                    <MarketplaceProductCard product={product} withCart key={product.product_id} />
+                    <MarketplaceProductCard product={product} onOpen={openProduct} withCart key={product.product_id} />
                   ))}
                 </div>
               </section>
@@ -134,7 +155,14 @@ function SupplierDiscoveryPage() {
             </div>
           </>
         )}
-        {query ? <MarketplaceResults ProductCardComponent={MarketplaceProductCard} SupplierCardComponent={WholesalerCard} /> : <SupplierGrid />}
+        {query ? (
+          <MarketplaceResults
+            ProductCardComponent={MarketplaceProductCard}
+            SupplierCardComponent={WholesalerCard}
+            onOpenProduct={openProduct}
+          />
+        ) : <SupplierGrid />}
+        {detailId && <MarketplaceProductDetails key={detailId} productId={detailId} onClose={closeProduct} />}
       </div>
     </AppLayout>
   );
