@@ -20,12 +20,7 @@ export default function LoginPage() {
   );
 
   if (user) {
-    // One landing rule for the whole app (roleAccess.landingPathForUser):
-    // platform admin wins, then marketplace membership in any business, then
-    // the active business's operational role. A real redirectTo (a shared
-    // order link, a protected route visited while signed out) is always
-    // honored; stale ones are prevented at logout instead - AuthProvider
-    // lands on a clean /login when the session ends.
+    // Preserve protected deep links. AuthProvider clears the redirect on logout.
     const defaultPath = landingPathForUser(user, memberships, activeRoles);
     return <Navigate to={redirectTo || defaultPath} replace />;
   }

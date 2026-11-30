@@ -10,7 +10,7 @@ import {
   ShoppingCart,
   Truck,
 } from "lucide-react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
 import { apiGet } from "../lib/api";
 import { bannersForProducts } from "../lib/productBanners";
@@ -20,8 +20,11 @@ import { WholesalerAvatar } from "../features/suppliers/WholesalerCard";
 import { SupplierProfileSkeleton } from "../components/ui/pageSkeletons";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
+import Badge from "../components/ui/Badge";
+import "../components/ui/Button.css";
 import { readListUrlState, updateListUrlState } from "../lib/pagination";
 import { apiPath, normalizePage, shouldClampPage } from "../features/suppliers/marketplacePagination";
+import { matchesStoreBusiness } from "../features/suppliers/storeOwnership";
 import { useAuth } from "../auth/AuthProvider";
 import { ROUTE_ACCESS } from "../auth/roleAccess";
 import { useCart } from "../context/CartProvider";
@@ -49,8 +52,11 @@ export default function SupplierProfilePage() {
   const [error, setError] = useState(null);
 
   const { addProduct } = useCart();
-  const { hasAnyRole } = useAuth();
+  const { activeBusinessId, hasAnyRole } = useAuth();
   const canBuy = hasAnyRole(ROUTE_ACCESS["/cart"]);
+  const isOwnStore =
+    matchesStoreBusiness(activeBusinessId, supplier?.business_id) &&
+    hasAnyRole(ROUTE_ACCESS["/inventory"]);
   // A ?product_id= deep link must land on the products tab, not the shop tab.
   const [activeTab, setActiveTab] = useState(() =>
     searchParams.get("product_id") ? "products" : "shop",
@@ -274,9 +280,15 @@ export default function SupplierProfilePage() {
                 <span className="location">
                   <MapPin size={14} /> {supplier?.city ?? "-"}
                 </span>
+                {isOwnStore && <Badge>Your store</Badge>}
               </div>
             </div>
           </div>
+          {isOwnStore && (
+            <Link to="/inventory" className="ui-btn ui-btn--primary ui-btn--md">
+              Manage products
+            </Link>
+          )}
         </section>
 
         <div className="supplier-profile-tools">
@@ -310,16 +322,22 @@ export default function SupplierProfilePage() {
         {activeTab === "shop" && (
           <section className="shop-section">
             {heroBanner ? (
-              <button
-                type="button"
-                className="shop-banner"
-                onClick={() => switchTab("products")}
-              >
-                <img src={heroBanner.image} alt={heroBanner.alt} />
-                <span className="shop-banner-btn" style={heroBanner.button}>
-                  Shop Now →
-                </span>
-              </button>
+              isOwnStore ? (
+                <div className="shop-banner">
+                  <img src={heroBanner.image} alt={heroBanner.alt} />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="shop-banner"
+                  onClick={() => switchTab("products")}
+                >
+                  <img src={heroBanner.image} alt={heroBanner.alt} />
+                  <span className="shop-banner-btn" style={heroBanner.button}>
+                    Shop Now →
+                  </span>
+                </button>
+              )
             ) : (
               <div className="shop-hero">
                 <div className="shop-hero-text">
@@ -334,12 +352,15 @@ export default function SupplierProfilePage() {
                     Sourced from local farms and trusted partners - delivered
                     straight to your door.
                   </p>
-                  <button
-                    className="shop-hero-cta"
-                    onClick={() => switchTab("products")}
-                  >
-                    Browse Products →
-                  </button>
+                  {!isOwnStore && (
+                    <button
+                      type="button"
+                      className="shop-hero-cta"
+                      onClick={() => switchTab("products")}
+                    >
+                      Browse Products →
+                    </button>
+                  )}
                 </div>
                 <div className="shop-hero-image" />
               </div>

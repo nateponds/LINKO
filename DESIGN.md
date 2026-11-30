@@ -98,3 +98,7 @@ Reuse the components below. For one-off or role-specific layouts, compose shared
 - **Non-icon SVGs** such as brand marks, illustrations, or custom charts may use inline SVG when the artwork needs DOM integration. Keep the SVG in a dedicated component and add its exact file path with a purpose comment in `eslint.config.js`. The allowlist currently covers the parcel illustration in `AuthVisualPanel.jsx`. Use the suppression guidance in `CODING_STANDARDS.md` for other lint exceptions.
 - **Static styling** belongs in external CSS using tokens. Reserve inline `style` for runtime values such as computed coordinates or progress widths. ESLint warns on literal hex colors in JSX style objects, with the existing `Skeleton.jsx` exception.
 - **Accessibility:** Preserve `:focus-visible` outlines (`var(--color-accent)`), semantic buttons/links, and `useDialogFocus` on all custom dialogs.
+
+## 5. Default Sign-In Destination
+
+When there is no explicit redirect, platform admins land on `/admin` and users with an active wholesaler business land on `/dashboard`. Other marketplace members land on `/`. Sessions without marketplace access use their existing role destination or profile settings.

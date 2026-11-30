@@ -115,8 +115,7 @@
     padding: 0;
   }
 
-  /* Supplier's own promo banner artwork as the hero; the whole banner and
-     the overlaid pill both jump to the Products tab. */
+  /* Promo artwork links to the Products tab in the public view. */
   .shop-banner {
     position: relative;
     display: block;
@@ -125,13 +124,16 @@
     border: none;
     border-radius: 12px;
     overflow: hidden;
-    cursor: pointer;
     background: none;
     box-shadow: 0 2px 8px rgba(23, 33, 61, 0.08);
     transition: box-shadow 0.15s ease;
   }
 
-  .shop-banner:hover {
+  button.shop-banner {
+    cursor: pointer;
+  }
+
+  button.shop-banner:hover {
     box-shadow: 0 8px 24px rgba(23, 33, 61, 0.15);
   }
 

@@ -93,7 +93,8 @@ test("additional businesses remain separate switcher options and select their ow
   assert.equal(businesses.length, 3);
   for (const business of businesses) {
     assert.equal(hasAccess({ user_id: 1 }, business.roles, ROUTE_ACCESS["/dashboard"]), business.business_type === "wholesaler");
-    assert.equal(defaultPathForSession({ memberships }, String(business.business_id)), "/");
+    const expectedPath = business.business_type === "wholesaler" ? "/dashboard" : "/";
+    assert.equal(defaultPathForSession({ memberships }, String(business.business_id)), expectedPath);
   }
 });
 
@@ -105,11 +106,15 @@ test("hasMarketplaceMembership detects trading roles in any business", () => {
   assert.equal(hasMarketplaceMembership(), false);
 });
 
-test("landing path order: platform admin, then marketplace, then active role", () => {
+test("landing path order: platform admin, active wholesaler, marketplace, then operational role", () => {
   const admin = { user_id: 1, global_role: "platform_admin" };
   // A platform admin never holds a business membership (enforced by
   // migration 027), so an admin has no memberships and no active roles.
   assert.equal(landingPathForUser(admin, [], []), "/admin");
+  const buyer = { business_id: 1, role: "buyer" };
+  const wholesaler = { business_id: 2, role: "wholesaler" };
+  assert.equal(landingPathForUser({ user_id: 2 }, [buyer], ["buyer"]), "/");
+  assert.equal(landingPathForUser({ user_id: 2 }, [wholesaler], ["wholesaler"]), "/dashboard");
   // Marketplace participants land on home even when their active business is
   // an operational one.
   assert.equal(
