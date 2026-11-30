@@ -294,17 +294,8 @@
   font-weight: 500;
 }
 
-.settings-alert {
-  padding: 1rem;
-  border-radius: 6px;
+.address-book-notice {
   margin-bottom: 1.5rem;
-  font-size: 0.95rem;
-}
-
-.settings-alert-success {
-  background-color: var(--color-success-soft);
-  color: var(--color-success);
-  border: 1px solid #b2f2bb;
 }
 
 .location-summary-header {
@@ -369,36 +360,10 @@
   justify-content: flex-end;
 }
 
-.settings-alert-error {
-  background-color: var(--color-danger-soft);
-  color: var(--color-danger);
-  border: 1px solid #ffc9c9;
-}
-
 @media (max-width: 720px) {
   .address-row {
     flex-direction: column;
   }
-}
-
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.75rem;
-  border-radius: 20px;
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.pill-success {
-  background-color: var(--color-success-soft);
-  color: var(--color-success);
-}
-
-.pill-warning {
-  background-color: #fff3cd;
-  color: #856404;
 }
 
 /* Modal Styles */
@@ -586,13 +551,8 @@
   margin: 0;
 }
 
-.settings-modal-alert.error {
-  margin: 0 1.5rem 1.5rem 1.5rem;
-  padding: 1rem;
-  background-color: var(--color-danger-soft);
-  color: var(--color-danger);
-  border-radius: 6px;
-  border: 1px solid #ffc9c9;
+.settings-modal-notice {
+  margin: 0 1.5rem 1.5rem;
 }
 
 .settings-modal-footer {
