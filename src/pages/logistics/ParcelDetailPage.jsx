@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import AppLayout from "../../layouts/AppLayout";
 import TrackingTimeline from "../../features/logistics/TrackingTimeline";
+import Button from "../../components/ui/Button";
 import SupportModal from "../../components/ui/SupportModal";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import { ParcelRouteMap } from "../../components/ui/MapPicker";
@@ -57,6 +58,7 @@ export default function ParcelDetailPage() {
   const [formBranch, setFormBranch] = useState("");
   const [formCourier, setFormCourier] = useState("");
   const [formRemarks, setFormRemarks] = useState("");
+  const statusSelectRef = useRef(null);
   const canUpdateAssignment = hasAnyRole(ACTION_ACCESS.assignParcel);
 
   const loadKey = `${parcelId}:${reloadToken}`;
@@ -132,7 +134,8 @@ export default function ParcelDetailPage() {
     returnTriggered,
     canUpdateAssignment,
   );
-  const canLogTrackingUpdate = statusOptions.length > 0;
+  const canLogParcelStatus = hasAnyRole(ACTION_ACCESS.logParcelStatus);
+  const canLogTrackingUpdate = canLogParcelStatus && statusOptions.length > 0;
   const selectedStatus = statusOptions.includes(formStatus)
     ? formStatus
     : statusOptions.includes(parcel?.current_status)
@@ -140,6 +143,7 @@ export default function ParcelDetailPage() {
       : statusOptions[0] ?? "";
   // Return-leg red cue: return triggered and not yet back at the sender.
   const returning = isReturning(parcel?.current_status, returnTriggered);
+  const outForReturn = parcel?.current_status === "Out for Return";
   const lastScan = parcel?.tracking_history?.at(-1);
   const branchLabel = parcel?.latest_branch_id ? (lastScan?.branch_name ?? "-") : "Unassigned";
   const courierLabel = parcel?.latest_courier_id
@@ -238,6 +242,24 @@ export default function ParcelDetailPage() {
     }
   }
 
+  function jumpToNextScan() {
+    const select = statusSelectRef.current;
+    select.focus({ preventScroll: true });
+    select.scrollIntoView({ block: "center" });
+  }
+
+  function keepScanControlVisible(event) {
+    const control = event.target;
+    if (!control.matches(":focus-visible")) return;
+
+    // Recheck after the browser's focus scroll, accounting for the fixed nav.
+    requestAnimationFrame(() => {
+      if (document.activeElement === control) {
+        control.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
   return (
     <AppLayout>
       <div className="logistics-page parcel-detail">
@@ -263,21 +285,26 @@ export default function ParcelDetailPage() {
           />
         ) : (
           <div className="parcel-wrap">
+            {canLogTrackingUpdate && (
+              <Button className="parcel-scan-jump" onClick={jumpToNextScan}>
+                Log next scan
+              </Button>
+            )}
             {/* LEFT: parties, package, payment */}
             <aside className="parcel-cards">
               <div className="parcel-card route-card">
-                <span className="card-heading">Origin · Sender</span>
+                <span className="card-heading">{outForReturn ? "Return destination · Sender" : "Origin · Sender"}</span>
                 <span className="field-value"><strong>{parcel.sender.business_name}</strong></span>
                 <span className="field-value muted">{parcel.sender.contact_number}</span>
-                <span className="field-label">Origin</span>
+                <span className="field-label">{outForReturn ? "Return address" : "Origin"}</span>
                 <span className="field-value">{addressLine(parcel.origin_address)}</span>
               </div>
 
               <div className="parcel-card route-card">
-                <span className="card-heading">Destination · Receiver</span>
+                <span className="card-heading">{outForReturn ? "Outbound destination · Receiver" : "Destination · Receiver"}</span>
                 <span className="field-value"><strong>{parcel.receiver.business_name}</strong></span>
                 <span className="field-value muted">{parcel.receiver.contact_number}</span>
-                <span className="field-label">Destination</span>
+                <span className="field-label">{outForReturn ? "Outbound address" : "Destination"}</span>
                 <span className="field-value">{addressLine(parcel.destination_address)}</span>
               </div>
 
@@ -340,15 +367,17 @@ export default function ParcelDetailPage() {
 
               <div className="parcel-route-summary">
                 <div>
-                  <span className="field-label">Origin</span>
+                  <span className="field-label">{outForReturn ? "Return destination · Sender" : "Origin"}</span>
                   <strong>{parcel.sender.business_name}</strong>
-                  <span>{addressLine(parcel.origin_address) || "No origin address"}</span>
+                  <span>{addressLine(parcel.origin_address) || (outForReturn ? "No return address" : "No origin address")}</span>
                 </div>
-                <div>
-                  <span className="field-label">Destination</span>
-                  <strong>{parcel.receiver.business_name}</strong>
-                  <span>{addressLine(parcel.destination_address) || "No destination address"}</span>
-                </div>
+                {!outForReturn && (
+                  <div>
+                    <span className="field-label">Destination</span>
+                    <strong>{parcel.receiver.business_name}</strong>
+                    <span>{addressLine(parcel.destination_address) || "No destination address"}</span>
+                  </div>
+                )}
                 {canUpdateAssignment && (
                   <div>
                     <span className="field-label">Current assignment</span>
@@ -361,10 +390,11 @@ export default function ParcelDetailPage() {
               <ParcelRouteMap
                 key={`${parcel.parcel_id}-${parcel.planned_route?.length ? "planned" : "empty"}`}
                 stops={parcel.planned_route}
+                heading={outForReturn ? "Original outbound route" : undefined}
               />
 
-              {hasAnyRole(ACTION_ACCESS.logParcelStatus) && (
-                <div className="update-status-form">
+              {canLogParcelStatus && (
+                <div className="update-status-form" onFocus={keepScanControlVisible}>
                   <h3>{canUpdateAssignment ? "Assign and log the next status" : "Log the next status"}</h3>
                   {canLogTrackingUpdate ? (
                     <>
@@ -372,6 +402,7 @@ export default function ParcelDetailPage() {
                         <label>
                           <span>Available updates</span>
                           <select
+                            ref={statusSelectRef}
                             value={selectedStatus}
                             onChange={e => { setFormStatus(e.target.value); setUpdateError(null); }}
                           >

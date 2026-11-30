@@ -227,7 +227,7 @@ function addRouteLayers(map, legs) {
   });
 }
 
-export function ParcelRouteMap({ stops }) {
+export function ParcelRouteMap({ stops, heading = "Planned route" }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const [status, setStatus] = useState(TOKEN ? "loading" : "no-token");
@@ -347,7 +347,7 @@ export function ParcelRouteMap({ stops }) {
   if (routeStops.length === 0) {
     return (
       <section className="parcel-route" aria-labelledby="planned-route-heading">
-        <h2 id="planned-route-heading">Planned route</h2>
+        <h2 id="planned-route-heading">{heading}</h2>
         <p className="parcel-route-empty">
           No planned route is available. Branchless and legacy parcels may not have a saved plan.
         </p>
@@ -357,14 +357,14 @@ export function ParcelRouteMap({ stops }) {
 
   return (
     <section className="parcel-route" aria-labelledby="planned-route-heading">
-      <h2 id="planned-route-heading">Planned route</h2>
+      <h2 id="planned-route-heading">{heading}</h2>
       {mappedStops.length > 0 && status !== "no-token" && status !== "failed" && (
         <div className={status === "loading" ? "skeleton skeleton-map" : undefined}>
           <div
             ref={containerRef}
             className="parcel-route-map"
             role="img"
-            aria-label="Map of planned parcel route"
+            aria-label={heading}
           />
         </div>
       )}
