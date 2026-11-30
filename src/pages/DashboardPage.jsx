@@ -299,7 +299,7 @@ export default function DashboardPage() {
 
               <div className="snapshot-lower">
                 <RecentActivity key={activeBusinessId} entries={stats.recentActivity} />
-                <section className="panel dchart">
+                <section className="panel">
                   <div className="panel-head">
                     <div>
                       <h2>Inventory health</h2>

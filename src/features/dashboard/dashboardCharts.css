@@ -102,6 +102,11 @@
   font-weight: 700;
 }
 
+.dchart-tooltip-sub {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
 .dchart-tooltip-value {
   display: flex;
   align-items: center;

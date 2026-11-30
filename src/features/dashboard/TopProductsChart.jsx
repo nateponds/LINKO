@@ -48,7 +48,7 @@ export default function TopProductsChart({ products }) {
           role="img"
           aria-label={`Units sold for the top ${bars.length} products`}
         >
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minHeight={264}>
             <BarChart data={bars} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
               <CartesianGrid horizontal={false} stroke="var(--color-chart-grid)" />
               <XAxis
