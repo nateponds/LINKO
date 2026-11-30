@@ -30,7 +30,7 @@ export default function TopProductsChart({ products }) {
   const bars = buildTopProductsBars(products);
 
   return (
-    <section className="panel dchart">
+    <section className="panel dchart dchart-products">
       <div className="panel-head">
         <div>
           <h2>Top products by units sold</h2>

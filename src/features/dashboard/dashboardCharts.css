@@ -102,6 +102,14 @@
   font-weight: 700;
 }
 
+@media (max-width: 999px) {
+  .dchart-products .recharts-tooltip-wrapper {
+    /* Recharts keeps the tooltip to the right of the 150px category axis. */
+    max-inline-size: calc(100% - 150px);
+    overflow-wrap: anywhere;
+  }
+}
+
 .dchart-tooltip-sub {
   color: var(--color-muted);
   font-size: 0.75rem;
