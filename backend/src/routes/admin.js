@@ -5,7 +5,7 @@ import {
   createHttpError,
   readSingletonQueryString,
 } from "../lib/httpErrors.js";
-import { parseCalendarDate } from "../lib/calendarDates.js";
+import { manilaDaySql, parseCalendarDate } from "../lib/calendarDates.js";
 import { notifyBusiness } from "../services/notify.js";
 import { hashPassword } from "../auth/passwords.js";
 import { buildPaginatedResponse, parsePaginationQuery } from "../services/pagination.js";
@@ -437,11 +437,11 @@ router.get("/businesses", async (req, res, next) => {
     }
     if (fromDate) {
       params.push(fromDate);
-      conditions.push(`(b.created_at AT TIME ZONE 'Asia/Manila')::date >= $${params.length}::date`);
+      conditions.push(`${manilaDaySql("b.created_at")} >= $${params.length}::date`);
     }
     if (toDate) {
       params.push(toDate);
-      conditions.push(`(b.created_at AT TIME ZONE 'Asia/Manila')::date <= $${params.length}::date`);
+      conditions.push(`${manilaDaySql("b.created_at")} <= $${params.length}::date`);
     }
     if (q) {
       params.push(`%${q}%`);

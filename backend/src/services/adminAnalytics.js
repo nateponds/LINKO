@@ -1,4 +1,5 @@
 import { query } from "../db.js";
+import { manilaDaySql } from "../lib/calendarDates.js";
 import { createHttpError } from "../lib/httpErrors.js";
 
 // GET /api/admin/analytics?period=7d|30d|90d (issue #78). Platform-wide
@@ -38,8 +39,8 @@ export function resolveAnalyticsPeriod(rawPeriod) {
 // runs in UTC on Supabase, so CURRENT_DATE would lag a day from 00:00-08:00
 // PHT; every cohort is bucketed by its Manila calendar date instead.
 const MANILA_TODAY = "(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date";
-const ORDER_MANILA_DAY = "(o.created_at AT TIME ZONE 'Asia/Manila')::date";
-const BUSINESS_MANILA_DAY = "(b.created_at AT TIME ZONE 'Asia/Manila')::date";
+const ORDER_MANILA_DAY = manilaDaySql("o.created_at");
+const BUSINESS_MANILA_DAY = manilaDaySql("b.created_at");
 
 // One order becomes ONE value before any SUM runs: the LATERAL collapses
 // order_items to a single merchandise row per order, so the service-tier base

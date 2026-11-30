@@ -231,7 +231,7 @@ test("admin analytics cohorts, values, and business drilldowns reconcile", { ski
     businessIds.push(oldBusinessRows[0].business_id);
     const { rows: todayBusinessRows } = await pool.query(
       `INSERT INTO businesses (business_name, business_type, created_at)
-       VALUES ($1, 'buyer', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date AT TIME ZONE 'Asia/Manila' + INTERVAL '1 minute')
+       VALUES ($1, 'buyer', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date::timestamp AT TIME ZONE 'Asia/Manila' + INTERVAL '1 minute')
        RETURNING business_id`,
       [`${unique}-today`],
     );
@@ -270,8 +270,10 @@ test("admin analytics cohorts, values, and business drilldowns reconcile", { ski
     // One order per status inside the window. Value = merchandise subtotal
     // plus exactly ONE base fee per order regardless of item count.
     await insertOrder("pending", "DEFAULT", [[2, "50.00"]]);           // 100.00
-    await insertOrder("shipped", `(${MANILA_TODAY}) AT TIME ZONE 'Asia/Manila' + INTERVAL '30 minutes'`, [[1, "200.00"], [3, "10.00"]]); // 230.00, multi-item
-    await insertOrder("delivered", `(${MANILA_TODAY} - 1) AT TIME ZONE 'Asia/Manila' + INTERVAL '23 hours 59 minutes'`, [[1, "40.00"]]);
+    // The ::timestamp cast makes the date mean Manila midnight; a bare date
+    // would be read in the DB session's zone first.
+    await insertOrder("shipped", `(${MANILA_TODAY})::timestamp AT TIME ZONE 'Asia/Manila' + INTERVAL '30 minutes'`, [[1, "200.00"], [3, "10.00"]]); // 230.00, multi-item
+    await insertOrder("delivered", `(${MANILA_TODAY} - 1)::timestamp AT TIME ZONE 'Asia/Manila' + INTERVAL '23 hours 59 minutes'`, [[1, "40.00"]]);
     await insertOrder("accepted", "DEFAULT", []);
     await insertOrder("preparing", "DEFAULT", []);
     await insertOrder("cancelled", "DEFAULT", []);

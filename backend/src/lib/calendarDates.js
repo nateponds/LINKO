@@ -28,3 +28,12 @@ export function parseCalendarDate(value, label, { required = false } = {}) {
   }
   return value;
 }
+
+// SQL for the Philippine calendar date of a TIMESTAMP (no time zone) column.
+// Such columns hold the DB session's wall-clock time (UTC in production and
+// CI), so convert from the session zone first; a bare
+// AT TIME ZONE 'Asia/Manila' would read the stored value as Manila time.
+// `column` must be a trusted identifier, never user input.
+export function manilaDaySql(column) {
+  return `(${column} AT TIME ZONE current_setting('TimeZone') AT TIME ZONE 'Asia/Manila')::date`;
+}
