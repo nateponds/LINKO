@@ -281,9 +281,18 @@ test("courier terminal scans auto-generate POD; coordinators keep manual remarks
     // jump. Walk to Out for Delivery, then deliver with a manual remark.
     const correctionParcel = await createPoolParcel(pool);
     parcelIds.push(correctionParcel);
+    // Dispatch scans require an explicit courier (issue #80); the claim scan
+    // does not.
+    const { rows: correctionCouriers } = await pool.query(
+      "SELECT courier_id FROM couriers WHERE is_active ORDER BY courier_id LIMIT 1",
+    );
+    const correctionCourierId = correctionCouriers[0].courier_id;
     for (const status_update of ["Picked Up", "Out for Delivery"]) {
       const step = await postJson(`/api/parcels/${correctionParcel}/tracking`, coordinatorCookie, {
         status_update,
+        ...(status_update === "Out for Delivery"
+          ? { courier_id: correctionCourierId }
+          : {}),
       });
       assert.equal(step.status, 201, `coordinator should reach ${status_update}`);
     }
@@ -312,14 +321,27 @@ test("payment lifecycle follows the method", { skip: !hasDb }, async () => {
     const originAddressId = await getAddressIdForBusiness(pool, "Cebu Fresh Wholesale");
     const destinationAddressId = await getAddressIdForBusiness(pool, "Sunrise Retail Cooperative");
 
+    // Dispatch legs require an explicit courier (issue #80); every other scan
+    // in this walk stays courier-less like the coordinator flow always did.
+    const { rows: courierRows } = await pool.query(
+      "SELECT courier_id FROM couriers WHERE is_active ORDER BY courier_id LIMIT 1",
+    );
+    const dispatchCourierId = courierRows[0].courier_id;
+
     // The checkpoint map binds coordinators too - walk to a terminal status
     // through valid edges before settling the payment.
     const walkTo = async (parcelId, statuses) => {
       for (const status_update of statuses) {
-        const body =
-          status_update === "Delivery Failed"
-            ? { status_update, remarks: "Receiver unavailable" }
-            : { status_update };
+        const body = {
+          status_update,
+          ...(status_update === "Delivery Failed"
+            ? { remarks: "Receiver unavailable" }
+            : {}),
+          ...(status_update === "Out for Delivery" ||
+          status_update === "Out for Return"
+            ? { courier_id: dispatchCourierId }
+            : {}),
+        };
         const step = await postJson(`/api/parcels/${parcelId}/tracking`, coordinatorCookie, body);
         assert.equal(step.status, 201, `should reach ${status_update}`);
       }
