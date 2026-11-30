@@ -3,6 +3,7 @@ import ExpandableTableRow from "../components/ui/ExpandableTableRow";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
+import Button from "../components/ui/Button";
 import DecisionStrip from "../components/DecisionStrip";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import PaginationControls from "../components/ui/PaginationControls";
@@ -64,7 +65,7 @@ function EmptyList({ query, label, onClear }) {
   return (
     <div className="page-empty">
       <p>{query ? `No ${label} match your search.` : `No ${label} yet.`}</p>
-      {query ? <button type="button" className="admin-action-btn" onClick={onClear}>Clear search</button> : null}
+      {query ? <Button variant="outline" size="sm" onClick={onClear}>Clear search</Button> : null}
     </div>
   );
 }
@@ -336,8 +337,26 @@ export default function AdminDashboardPage() {
         <section className="admin-section">
           <div className="admin-section-head"><h2>Customer Service Tools</h2></div>
           <div className="cs-tools-grid">
-            <div className="admin-create-form"><h3 className="cs-tool-title">Find a parcel</h3><form onSubmit={submitLookup}><div className="admin-form-grid"><label><span>Parcel ID</span><input type="text" value={lookupId} onChange={(event) => setLookupId(event.target.value)} placeholder="LKO-00000001" required /></label></div><div className="admin-form-actions"><button type="submit" className="admin-primary-btn">Open parcel</button></div></form></div>
-            <div className="admin-create-form"><h3 className="cs-tool-title">Reassign courier</h3><p className="cs-tool-text">Open a parcel to update its courier assignment.</p><div className="cs-tool-links"><Link to="/logistics">Parcel list</Link><Link to="/logistics/management">Logistics management</Link></div></div>
+            <form className="admin-create-form" onSubmit={submitLookup}>
+              <h3 className="cs-tool-title">Find a parcel</h3>
+              <div className="admin-form-grid">
+                <label>
+                  <span>Parcel ID</span>
+                  <input type="text" value={lookupId} onChange={(event) => setLookupId(event.target.value)} placeholder="LKO-00000001" required />
+                </label>
+              </div>
+              <div className="admin-form-actions">
+                <Button type="submit" variant="primary">Open parcel</Button>
+              </div>
+            </form>
+            <div className="cs-tool-card">
+              <h3 className="cs-tool-title">Reassign courier</h3>
+              <p className="cs-tool-text">Open a parcel to update its courier assignment.</p>
+              <div className="cs-tool-links">
+                <Link to="/logistics">Parcel list</Link>
+                <Link to="/logistics/management">Logistics management</Link>
+              </div>
+            </div>
           </div>
         </section>
         <section className="admin-section">
@@ -349,7 +368,7 @@ export default function AdminDashboardPage() {
             <label><span>Full name</span><input type="text" value={form.full_name} onChange={(event) => updateForm("full_name", event.target.value)} placeholder="Jane Dela Cruz" /></label><label><span>Email</span><input type="email" value={form.email} onChange={(event) => updateForm("email", event.target.value)} placeholder="user@linko.test" /></label><label><span>Password</span><input type="password" value={form.password} onChange={(event) => updateForm("password", event.target.value)} placeholder="Temporary password" /></label><label><span>Role</span><select value={form.kind} onChange={(event) => updateForm("kind", event.target.value)}>{USER_KINDS.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}</select></label>
             {form.kind === "logistics_coordinator" ? <label><span>Business</span><select value={form.business_id} onChange={(event) => updateForm("business_id", event.target.value)}><option value="">Select a business…</option>{businessOptions.map((business) => <option key={business.business_id} value={business.business_id}>{business.business_name}</option>)}</select></label> : null}
             {form.kind === "courier" ? <><label><span>Phone</span><input type="text" value={form.phone_number} onChange={(event) => updateForm("phone_number", event.target.value)} placeholder="+639170000000" /></label><label><span>Vehicle</span><input type="text" value={form.vehicle_type} onChange={(event) => updateForm("vehicle_type", event.target.value)} placeholder="Motorcycle" /></label><label><span>Branch</span><select value={form.assigned_branch_id} onChange={(event) => updateForm("assigned_branch_id", event.target.value)}><option value="">No branch</option>{branches.map((branch) => <option key={branch.branch_id} value={branch.branch_id}>{branch.branch_name}</option>)}</select></label></> : null}
-            </div><div className="admin-form-actions">{formError ? <span className="admin-form-error" role="alert">{formError}</span> : null}<button type="submit" className="admin-primary-btn" disabled={creating}>{creating ? "Creating…" : "Create user"}</button></div></form>
+            </div><div className="admin-form-actions">{formError ? <span className="admin-form-error" role="alert">{formError}</span> : null}<Button type="submit" variant="primary" disabled={creating}>{creating ? "Creating…" : "Create user"}</Button></div></form>
           </details>
           {mutationError?.section === "users" && <p className="admin-form-error" role="alert">{mutationError.message}</p>}
           {usersResource.error ? <div className="page-empty admin-error">Could not load users: {usersResource.error.message}</div> : null}
@@ -371,7 +390,7 @@ export default function AdminDashboardPage() {
                         { key: "user", content: <>{entry.full_name ?? entry.email}<small>{entry.email}</small></> },
                         { key: "role", content: entry.global_role ? formatRoleLabel(entry.global_role) : "-" },
                         { key: "status", content: <Badge className={`status ${entry.is_active ? "notified" : "cancelled"}`}>{entry.is_active ? "Active" : "Inactive"}</Badge> },
-                        { key: "actions", content: <button type="button" className="admin-action-btn" disabled={busy} onClick={() => requestToggleUserActive(entry)}>{busy ? "Updating…" : entry.is_active ? "Deactivate" : "Reactivate"}</button> },
+                        { key: "actions", content: <Button variant="outline" size="sm" disabled={busy} onClick={() => requestToggleUserActive(entry)}>{busy ? "Updating…" : entry.is_active ? "Deactivate" : "Reactivate"}</Button> },
                       ]}
                     >
                       <dl>
@@ -409,7 +428,7 @@ export default function AdminDashboardPage() {
                         { key: "business", content: business.business_name },
                         { key: "type", content: business.business_type ?? "-" },
                         { key: "status", content: <Badge className={`status ${business.is_verified ? "notified" : "waiting"}`}>{business.is_verified ? "Verified" : "Unverified"}</Badge> },
-                        { key: "actions", content: <button type="button" className="admin-action-btn" disabled={busy} onClick={() => requestToggleBusinessVerified(business)}>{busy ? "Updating…" : business.is_verified ? "Unverify" : "Verify"}</button> },
+                        { key: "actions", content: <Button variant="outline" size="sm" disabled={busy} onClick={() => requestToggleBusinessVerified(business)}>{busy ? "Updating…" : business.is_verified ? "Unverify" : "Verify"}</Button> },
                       ]}
                     >
                       <dl>

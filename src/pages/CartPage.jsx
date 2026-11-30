@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import AppLayout from "../layouts/AppLayout";
+import Button from "../components/ui/Button";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import { useAuth } from "../auth/AuthProvider";
 import { apiGet, apiSend } from "../lib/api";
@@ -389,14 +390,14 @@ export default function CartPage() {
               <span>Total</span>
               <strong>{peso(total)}</strong>
             </div>
-            <button
-              type="button"
-              className="checkout-btn"
+            <Button
+              variant="primary"
+              size="md"
               disabled={checkingOut || addressesLoading}
               onClick={checkoutCart}
             >
               {checkingOut ? "Placing orders…" : "Checkout cash on delivery"}
-            </button>
+            </Button>
           </div>
         )}
 

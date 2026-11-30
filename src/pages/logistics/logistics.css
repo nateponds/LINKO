@@ -616,19 +616,6 @@
   .logistics-placeholder-bar--short {
     width: 42%;
   }
-
-  .logistics-retry-btn {
-    display: inline-flex;
-    margin-top: 12px;
-    border: 0;
-    border-radius: 16px;
-    background: var(--color-primary);
-    color: white;
-    cursor: pointer;
-    font: inherit;
-    font-weight: 700;
-    padding: 8px 16px;
-  }
 }
 
 .parcel-list-page.logistics-page {
@@ -728,18 +715,6 @@
   .logistics-summary-error {
     margin: 10px 0 0;
     color: #7f1d1d;
-  }
-
-  .logistics-summary-error button {
-    margin-left: 4px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    cursor: pointer;
-    font: inherit;
-    font-weight: 700;
-    text-decoration: underline;
   }
 
   .courier-load-card {
@@ -853,18 +828,6 @@
 
   .courier-load-error {
     color: #7f1d1d;
-  }
-
-  .courier-load-error button {
-    margin-left: 4px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    cursor: pointer;
-    font: inherit;
-    font-weight: 700;
-    text-decoration: underline;
   }
 
   .parcel-list-toolbar {

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowLeftRight, FileText, RotateCcw } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
+import "../components/ui/Button.css";
 import { invoiceTotals } from "../features/invoices/invoiceTotals";
 import { apiGet } from "../lib/api";
 import PaginationControls from "../components/ui/PaginationControls";
@@ -378,10 +379,11 @@ export default function InvoicePage() {
                 </div>
 
                 <div className="status-actions">
-                  <Link to="/orders" className="action-link">
+                  {/* Navigation stays a real link, styled as the shared outline Button. */}
+                  <Link to="/orders" className="ui-btn ui-btn--outline ui-btn--sm">
                     <RotateCcw size={13} /> View orders
                   </Link>
-                  <Link to={{ pathname: "/invoices", search: listSearch() }} className="action-link">
+                  <Link to={{ pathname: "/invoices", search: listSearch() }} className="ui-btn ui-btn--outline ui-btn--sm">
                     <ArrowLeftRight size={13} /> All invoices
                   </Link>
                   <span className="delivery-query">
