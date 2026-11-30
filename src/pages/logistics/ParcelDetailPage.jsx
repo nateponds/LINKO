@@ -140,7 +140,7 @@ export default function ParcelDetailPage() {
   // Return-leg red cue: return triggered and not yet back at the sender.
   const returning = isReturning(parcel?.current_status, returnTriggered);
   const lastScan = parcel?.tracking_history?.at(-1);
-  const branchLabel = lastScan?.branch_name ?? "-";
+  const branchLabel = parcel?.latest_branch_id ? (lastScan?.branch_name ?? "-") : "Unassigned";
   const courierLabel = parcel?.latest_courier_id
     ? (lastScan?.courier_name ?? "-")
     : "Unassigned";
