@@ -31,6 +31,7 @@ const EMPTY_FILTERS = { category: "", priceMin: "", priceMax: "", stock: "" };
 
 // URL ?stock= values map 1:1 onto the allowlisted /api/products stock_status
 // filters; "attention" is the dashboard restocking cohort (0–10, active only).
+// Unknown URL values fail closed: only own properties are mapped.
 const STOCK_FILTER_MAP = {
   in: "in_stock",
   low: "low_stock",
@@ -100,7 +101,9 @@ export default function InventoryPage() {
       category_id: activeFilters.category,
       min_price: activeFilters.priceMin,
       max_price: activeFilters.priceMax,
-      stock_status: STOCK_FILTER_MAP[activeFilters.stock],
+      stock_status: Object.hasOwn(STOCK_FILTER_MAP, activeFilters.stock)
+        ? STOCK_FILTER_MAP[activeFilters.stock]
+        : undefined,
     });
     try {
       if (products.length) setFetching(true);
