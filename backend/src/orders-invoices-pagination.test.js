@@ -82,6 +82,12 @@ test("orders and invoices lists paginate, filter, and remain lean while details 
     assert.equal(orderList.body.items[0].order_id, orderId);
     assert.equal(orderList.body.items[0].item_count, 1);
     assert.equal("items" in orderList.body.items[0], false);
+    const listedOrder = orderList.body.items[0];
+    assert.equal(listedOrder.merchandise_subtotal, undefined);
+    assert.equal(listedOrder.delivery_fee, undefined);
+    assert.equal(listedOrder.tier_name, undefined);
+    assert.equal(listedOrder.estimated_days, undefined);
+    assert.equal(listedOrder.delivery_address, undefined);
 
     const emptyOrderPage = await request(`/api/orders?page=50&q=${unique}`, {
       headers: { Cookie: buyerCookie },
@@ -102,6 +108,14 @@ test("orders and invoices lists paginate, filter, and remain lean while details 
       [buyer.business_id],
     );
     assert.deepEqual(orderDetail.body.delivery_address, expectedAddress ?? null);
+    assert.equal(typeof orderDetail.body.merchandise_subtotal, "string");
+    assert.equal(typeof orderDetail.body.delivery_fee, "string");
+    assert.equal(
+      (Number(orderDetail.body.merchandise_subtotal) + Number(orderDetail.body.delivery_fee)).toFixed(2),
+      Number(orderDetail.body.total).toFixed(2),
+    );
+    assert.ok(orderDetail.body.tier_name);
+    assert.ok(Number.isInteger(orderDetail.body.estimated_days));
 
     const invoiceList = await request(`/api/invoices?status=accepted&q=INV-${unique}`, {
       headers: { Cookie: buyerCookie },

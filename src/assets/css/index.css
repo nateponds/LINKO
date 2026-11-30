@@ -21,16 +21,13 @@
   --color-warning-border: #f0d9a8;
   --color-success: #2b8a3e;
   --color-success-soft: #ebfbee;
-
-  /* Chart palette for dashboard panels. Series hues are the shipped categorical
-     palette; grid and axis reuse the page line and muted text tones. */
-  --color-chart-series-1: #315bc5;
-  --color-chart-series-2: #f2843c;
-  --color-chart-series-3: #7c5cbf;
-  --color-chart-series-4: #5b9f35;
-  --color-chart-series-5: #b45309;
-  --color-chart-grid: #e1e7ef;
-  --color-chart-axis: #637087;
+  --color-chart-series-1: var(--color-primary);
+  --color-chart-series-2: #087f74;
+  --color-chart-series-3: #a64b00;
+  --color-chart-series-4: #7946a8;
+  --color-chart-series-5: #ae3c65;
+  --color-chart-axis: var(--color-muted);
+  --color-chart-grid: var(--color-border);
   --dm-sans: "DM Sans", sans-serif;
   --font-mono: ui-monospace, "IBM Plex Mono", monospace;
   --radius-sm: 6px;
