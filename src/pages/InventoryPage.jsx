@@ -405,7 +405,7 @@ export default function InventoryPage() {
               value={search.value}
               onChange={search.onChange}
               onSubmit={search.submit}
-              onClear={() => search.submit("")}
+              onClear={() => search.submit("", { replace: true })}
               label="Search inventory"
               placeholder="Search products"
             />
