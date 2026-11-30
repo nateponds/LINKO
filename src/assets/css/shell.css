@@ -129,7 +129,7 @@
   .search-field {
     display: flex;
     flex: 1;
-    align-items: center;
+    align-items: stretch;
     min-width: 0;
     overflow: hidden;
     border-radius: 8px;
@@ -870,8 +870,7 @@
 
   .pagination-controls__actions,
   .pagination-controls__pages,
-  .pagination-controls__limit-label,
-  .list-search__input-wrap {
+  .pagination-controls__limit-label {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -923,6 +922,12 @@
     gap: 6px;
   }
 
+  .list-search__input-wrap {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+
   .list-search label {
     color: var(--color-text);
     font-size: 0.85rem;
@@ -932,7 +937,7 @@
   .list-search input {
     min-width: 0;
     flex: 1;
-    min-height: 38px;
+    min-height: 44px;
     padding: 7px 10px;
   }
 
@@ -940,10 +945,10 @@
      for screen readers only. */
   .list-search--compact {
     position: relative;
-    flex: 1;
+    flex: 0 1 auto;
     grid-template-columns: minmax(0, 1fr);
+    width: min(460px, 100%);
     min-width: min(220px, 100%);
-    max-width: 460px;
   }
 
   .list-search--compact label {
@@ -1412,8 +1417,7 @@
       padding: 0 var(--layout-gutter) 24px;
     }
 
-    .pagination-controls :is(select, button),
-    .list-search :is(input, button) {
+    .pagination-controls :is(select, button) {
       min-height: 44px;
     }
 

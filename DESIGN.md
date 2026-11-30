@@ -80,6 +80,7 @@ Reuse the components below. For one-off or role-specific layouts, compose shared
 | `ConfirmDialog` | `src/components/ui/ConfirmDialog.jsx` | Destructive or high-impact confirmation dialog |
 | `PaginationControls` | `src/components/ui/PaginationControls.jsx` | Shared paginated list footer controls |
 | `SearchField` | `src/components/ui/SearchField.jsx` | Search form: stacked visible label above an input with Clear (shown when there is a value) and Search buttons; no icon. Pass `compact` for single-row page heads and toolbars (label becomes screen-reader-only; sets a default width that scoped page CSS may override). Use `className` only for outer layout/width, not container styling |
+| Marketplace typeahead (`MarketplaceSearch`) | `src/features/search/MarketplaceSearch.jsx` | Header search for products and suppliers with keyboard-accessible suggestions and a labeled Search button aligned with the input |
 | `ExpandableTableRow` | `src/components/ui/ExpandableTableRow.jsx` | Accessible collapsible detail rows for operational tables |
 | `Skeleton` / `SkeletonStatus` and page skeletons | `src/components/ui/Skeleton.jsx`, `src/components/ui/pageSkeletons.jsx` | Loading placeholders respecting reduced-motion preferences |
 | `Toast` | `src/components/ui/Toast.jsx` | Transient global notifications |
