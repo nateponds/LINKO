@@ -5,10 +5,12 @@ import {
   createHttpError,
   readSingletonQueryString,
 } from "../lib/httpErrors.js";
+import { manilaDaySql, parseCalendarDate } from "../lib/calendarDates.js";
 import { notifyBusiness } from "../services/notify.js";
 import { hashPassword } from "../auth/passwords.js";
 import { buildPaginatedResponse, parsePaginationQuery } from "../services/pagination.js";
 import { LATEST_PARCEL_LOG_SQL } from "../services/trackingLogs.js";
+import adminAnalyticsRouter from "./adminAnalytics.js";
 
 const router = Router();
 
@@ -33,6 +35,13 @@ function parsePositiveId(rawId, label) {
 // Privileged account kinds the admin can mint. buyer/wholesaler self-register
 // through /api/auth/register, so they are intentionally excluded here.
 const PRIVILEGED_KINDS = new Set(["logistics_coordinator", "courier", "platform_admin"]);
+
+// Business drilldown filter values (issue #78). Mirror of the businesses
+// business_type check constraint (schema.sql; 'logistics' added in 022) so
+// analytics drilldowns and this list always agree on what a type value is.
+const BUSINESS_TYPES = new Set([
+  "buyer", "wholesaler", "individual", "msme", "corporation", "other", "logistics",
+]);
 
 const OPEN_ORDER_STATUSES = ["pending", "accepted", "preparing", "shipped"];
 const TERMINAL_PARCEL_STATUSES = ["Delivered", "Returned", "Cancelled"];
@@ -390,12 +399,50 @@ router.patch("/users/:id", async (req, res, next) => {
 });
 
 // GET /api/admin/businesses
-// All businesses with a summary of their member users.
+// All businesses with a summary of their member users. Drilldown filters
+// (issue #78): type, is_verified, and the created_at Manila calendar window
+// from/to. Each validated filter is added to `conditions` exactly once so the
+// count and page queries below always agree.
 router.get("/businesses", async (req, res, next) => {
   try {
     const { page, limit, offset, q } = parsePaginationQuery(req.query);
+    const type = readSingletonQueryString(req.query.type, "type");
+    if (type !== undefined && !BUSINESS_TYPES.has(type)) {
+      throw createHttpError(400, "type must be a known business type");
+    }
+    const isVerified = readSingletonQueryString(req.query.is_verified, "is_verified");
+    if (isVerified !== undefined && isVerified !== "true" && isVerified !== "false") {
+      throw createHttpError(400, "is_verified must be true or false");
+    }
+    const from = readSingletonQueryString(req.query.from, "from");
+    const to = readSingletonQueryString(req.query.to, "to");
+    // Drilldown date bounds are calendar dates (YYYY-MM-DD), compared against
+    // the Manila calendar day of businesses.created_at — the same coercion the
+    // analytics endpoint uses for newInPeriod, so totals reconcile with KPIs.
+    const fromDate = parseCalendarDate(from, "from");
+    const toDate = parseCalendarDate(to, "to");
+    if (fromDate && toDate && fromDate > toDate) {
+      throw createHttpError(400, "from must not be later than to");
+    }
+
     const params = [];
     const conditions = [];
+    if (type) {
+      params.push(type);
+      conditions.push(`b.business_type = $${params.length}`);
+    }
+    if (isVerified !== undefined) {
+      params.push(isVerified === "true");
+      conditions.push(`b.is_verified = $${params.length}`);
+    }
+    if (fromDate) {
+      params.push(fromDate);
+      conditions.push(`${manilaDaySql("b.created_at")} >= $${params.length}::date`);
+    }
+    if (toDate) {
+      params.push(toDate);
+      conditions.push(`${manilaDaySql("b.created_at")} <= $${params.length}::date`);
+    }
     if (q) {
       params.push(`%${q}%`);
       conditions.push(`(
@@ -521,5 +568,10 @@ router.post("/products/:id/takedown", async (req, res, next) => {
     client.release();
   }
 });
+
+// Issue #78: platform-wide analytics live in their own module so this
+// management-console router stops growing. Same mount, so it inherits the
+// requireAuth + requireGlobalRole("platform_admin") guards from app.js.
+router.use(adminAnalyticsRouter);
 
 export default router;

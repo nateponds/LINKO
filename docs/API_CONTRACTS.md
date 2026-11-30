@@ -50,7 +50,7 @@ unique ID tie-breaker.
 | Endpoint | Supported filters and `q` fields | Stable ordering |
 | --- | --- | --- |
 | `GET /api/admin/users` | `page`, `limit`, `q`; `q` matches user full name, email, membership business name, or membership role. | `created_at DESC, user_id DESC` |
-| `GET /api/admin/businesses` | `page`, `limit`, `q`; `q` matches business name/type or a member's full name/email. | `created_at DESC, business_id DESC` |
+| `GET /api/admin/businesses` | `page`, `limit`, `q`; `q` matches business name/type or a member's full name/email. Drilldown filters: `type` (a known business type), `is_verified=true\|false`, `from`/`to` (YYYY-MM-DD Manila calendar dates over `businesses.created_at`; `from` must not be later than `to`). Count and page queries always apply identical conditions. | `created_at DESC, business_id DESC` |
 
 ```http
 GET /api/admin/users?q=warehouse&page=1&limit=10
@@ -88,6 +88,45 @@ that outcome, so `returned / total` is always a share of the same parcels. `from
 `to` are optional ISO datetimes (each must occur once; `from` must not be
 later than `to`; invalid values return `400`). Omitting both means all time (every parcel).
 The return rate shown in the UI is `returned / total`, computed client-side.
+
+### Platform analytics (admin)
+
+`GET /api/admin/analytics?period=7d|30d|90d` requires an authenticated
+`platform_admin` and returns platform-wide aggregates only (issue #78):
+
+```json
+{
+  "period": "30d",
+  "window": { "from": "2026-11-01", "to": "2026-11-30" },
+  "businesses": {
+    "total": 12, "buyers": 7, "wholesalers": 3, "logistics": 2,
+    "pendingVerification": 4, "newInPeriod": 5
+  },
+  "orders": {
+    "total": 30,
+    "byStatus": { "pending": 4, "accepted": 3, "preparing": 2,
+                  "shipped": 5, "delivered": 12, "cancelled": 2, "returned": 2 },
+    "grossPlacedOrderValue": 15430.75,
+    "trend": [{ "date": "2026-11-01", "orders": 0, "value": 0 }]
+  }
+}
+```
+
+`period` defaults to `30d`; unknown, blank, or repeated values return `400`.
+The business calendar is Philippine time: the window is the last 7/30/90
+Manila calendar days including today, and both the daily trend buckets and
+the `businesses.created_at` cohort use Manila calendar dates. Business KPIs
+(`total`, `buyers`, `wholesalers`, `logistics`, `pendingVerification`) are
+current all-time counts; only `newInPeriod` is window-scoped, and
+`pendingVerification` is the current `is_verified = false` state. Orders use
+the `orders.created_at` cohort with each order's CURRENT status across all
+seven statuses, zero-filled. `grossPlacedOrderValue` is the merchandise
+subtotal plus exactly one service-tier base fee per order, aggregated per
+order before summing - it is gross placed-order value, not net revenue.
+`trend` contains exactly 7, 30, or 90 consecutive zero-filled daily buckets
+whose totals reconcile with the headline order totals. The response carries
+no order, buyer, product, or unit-price detail, so order KPIs have no admin
+drilldown.
 
 ### Marketplace lists
 
@@ -917,7 +956,12 @@ Body `{ "is_active": boolean }`. Deactivating (`false`) also deletes the user's 
 This is a paginated list; the legacy array below illustrates an individual item
 only. Use the controlling pagination contract for the response envelope.
 
-All businesses with a summary of their member users, newest first.
+All businesses with a summary of their member users, newest first. Drilldown
+filters: `type` (a known business type), `is_verified=true|false`, and
+`from`/`to` (YYYY-MM-DD; compared against the Manila calendar day of
+`businesses.created_at`, matching the analytics `newInPeriod` window). Every
+filter must occur once; `from` must not be later than `to`; the count and
+page queries always apply identical conditions.
 
 ```json
 [
@@ -930,6 +974,13 @@ All businesses with a summary of their member users, newest first.
 ### 4.5 `PATCH /api/admin/businesses/:id`
 
 Body `{ "is_verified": boolean }`. **Response (`200 OK`):** the updated business. `404` if not found.
+
+### 4.6 `GET /api/admin/analytics`
+
+Platform-wide aggregates for the admin analytics panel (issue #78); see the
+controlling "Platform analytics (admin)" contract above for the payload and
+semantics. No active-business membership is required: platform admins hold no
+memberships, so no `X-Active-Business` scoping applies.
 
 ---
 

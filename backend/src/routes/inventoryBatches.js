@@ -5,6 +5,7 @@ import {
   createHttpError,
   readSingletonQueryString,
 } from "../lib/httpErrors.js";
+import { parseCalendarDate as parseDateOnly } from "../lib/calendarDates.js";
 import { requireAnyRole, requireAuth } from "../middleware/auth.js";
 import { getActiveMembership } from "../middleware/ownership.js";
 import { buildPaginatedResponse, parsePaginationQuery } from "../services/pagination.js";
@@ -41,31 +42,6 @@ function parseWarningDays(queryParams) {
     throw createHttpError(400, "days must be a whole number from 0 to 3650");
   }
   return days;
-}
-
-function parseDateOnly(value, label, { required = false } = {}) {
-  if (value === undefined) {
-    if (required) throw createHttpError(400, `${label} is required`);
-    return undefined;
-  }
-  if (value === null || value === "") {
-    if (required) throw createHttpError(400, `${label} is required`);
-    return null;
-  }
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    throw createHttpError(400, `${label} must use YYYY-MM-DD format`);
-  }
-
-  const [year, month, day] = value.split("-").map(Number);
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-  if (
-    parsed.getUTCFullYear() !== year
-    || parsed.getUTCMonth() !== month - 1
-    || parsed.getUTCDate() !== day
-  ) {
-    throw createHttpError(400, `${label} must be a valid calendar date`);
-  }
-  return value;
 }
 
 function parseBatchNumber(value, { required = false } = {}) {
