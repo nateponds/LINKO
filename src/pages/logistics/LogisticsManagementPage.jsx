@@ -376,14 +376,28 @@ export default function LogisticsManagementPage() {
       if (editingCourierId === courier.courier_id) setEditingCourierId(null);
       couriersResource.reload();
     } catch (error) {
+      // A 409 means the courier picked up parcels after this dialog opened.
       reportCourierError("list", error.message);
+      couriersResource.reload();
     }
   }
 
   function requestDeleteCourier(courier) {
+    const activeCount = Number(courier.active_parcel_count ?? 0);
+    if (activeCount > 0) {
+      // Blocking dialog: the confirm action only closes it -- a courier with
+      // active parcels must never reach DELETE (backend answers 409 anyway).
+      setConfirm({
+        title: "Cannot delete courier",
+        message: `${courier.full_name} has ${activeCount} active ${activeCount === 1 ? "parcel" : "parcels"}. Reassign them before deleting this courier.`,
+        confirmLabel: "Got it",
+        onConfirm: () => {},
+      });
+      return;
+    }
     setConfirm({
       title: "Delete courier?",
-      message: `Delete courier ${courier.full_name}? The courier will no longer be available for new assignments. This cannot be undone here.`,
+      message: `Delete courier ${courier.full_name}? They have ${activeCount} active ${activeCount === 1 ? "parcel" : "parcels"}. The courier will no longer be available for new assignments. This cannot be undone here.`,
       confirmLabel: "Delete courier",
       onConfirm: () => { void handleDeleteCourier(courier); },
     });

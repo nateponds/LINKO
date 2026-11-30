@@ -904,7 +904,7 @@ Omitted keys are left unchanged. An explicit `"assigned_branch_id": null` unassi
 
 **Response (`200 OK`):** the updated courier in the `GET` shape. **`404`** if no active courier with that id.
 
-`DELETE /api/couriers/:id` - roles: `logistics_coordinator`, `platform_admin`. Soft delete (`is_active = false`); tracking history is preserved. Returns **`204`** (or `404` if not found/already inactive).
+`DELETE /api/couriers/:id` - roles: `logistics_coordinator`, `platform_admin`. Soft delete (`is_active = false`); tracking history is preserved. The `:id` must be a positive 32-bit integer or the request is rejected with **`400`**. The courier's active-load count (same latest-tracking-log definition as `GET /api/couriers`) is checked in the same transaction: while the courier still holds active (non-terminal) parcels the delete is refused with **`409`** ("Cannot delete courier: N active parcel(s); reassign them first."). Returns **`204`** (or `404` if not found/already inactive).
 
 ## 4. Admin Domain (`/api/admin`)
 
@@ -923,9 +923,19 @@ Optional filter: `is_active=true|false` on the account status. Missing means no 
 [
   { "user_id": 7, "full_name": "Jane Dela Cruz", "email": "jane@linko.test",
     "global_role": null, "is_active": true, "created_at": "2026-07-17T00:00:00.000Z",
-    "memberships": [ { "business_id": 1, "business_name": "Cebu Fresh Wholesale", "role": "courier" } ] }
+    "memberships": [ { "business_id": 1, "business_name": "Cebu Fresh Wholesale", "role": "courier" } ],
+    "courier_profile": null }
 ]
 ```
+
+Each row also carries a nullable `courier_profile` sourced from the user's
+`couriers` row (active row preferred, else the most recent one): `{ courier_id,
+is_active, phone_number, vehicle_type, assigned_branch_id }`, or `null` when the
+user has no couriers row. Admin UIs use it to flag active courier-role users
+whose profile is missing or soft-deleted ("Missing courier profile") and to
+prefill remediation. The admin operations `activeCouriers` count keeps counting
+`couriers.is_active = true` rows, so a flagged user is absent from both the
+couriers list and that count until remediated.
 
 ### 4.2 `POST /api/admin/users`
 
@@ -952,6 +962,42 @@ The last three fields are **courier-only** and all optional; they populate the l
 ### 4.3 `PATCH /api/admin/users/:id`
 
 Body `{ "is_active": boolean }`. Deactivating (`false`) also deletes the user's live sessions so the lockout is immediate. **Response (`200 OK`):** the updated user. `404` if not found.
+
+`400` when an admin targets their own account ("Platform admins cannot
+deactivate their own account."), and - defense-in-depth - when the target is a
+`platform_admin` who is (or would be) the last active platform administrator
+("Cannot deactivate the last active platform administrator."). The update and
+the session deletion run in one transaction with the target row locked, and
+concurrent deactivations are serialized by a transaction-scoped advisory lock
+so two racing admins can never disable the final active account.
+
+### 4.3b `POST /api/admin/users/:id/courier-profile`
+
+Remediates a user flagged with a missing courier profile (see §4.1). Body:
+`{ "phone_number": string (required, trimmed non-empty, at most 20 characters),
+"vehicle_type": string (required, trimmed non-empty, at most 30 characters),
+"assigned_branch_id"?: number }` - when
+supplied/non-null the branch must reference an active branch, else **`400`**.
+
+The target must be an active user holding the `courier` business role, else
+**`400`** ("Courier profiles can only be saved for active users with the
+courier role."). One transaction, target user row locked:
+
+- an **active** couriers row already exists → **`409`** ("This user already has
+  an active courier profile.");
+- an **inactive** (soft-deleted) row exists → it is updated with the supplied
+  phone/vehicle/branch and `is_active` is set back to `true` (the remediation
+  path for seeded soft-deleted profiles);
+- **no row** exists → one is inserted from the user's `full_name` with the
+  supplied fields, `is_active = true`.
+
+Business memberships and login credentials are never touched (courier
+memberships already live on the canonical `LINKO Logistics` business,
+migration 022), and the `uq_couriers_user_active` partial unique index stays
+the writer-side guard against duplicate active profiles (a lost race surfaces
+as `409`). **Response (`200 OK`):** the saved profile in the same shape as the
+§4.1 `courier_profile` object: `{ courier_id, is_active, phone_number,
+vehicle_type, assigned_branch_id }`.
 
 ### 4.4 `GET /api/admin/businesses`
 

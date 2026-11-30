@@ -22,11 +22,12 @@ function normalizeEmail(email) {
   return typeof email === "string" ? email.trim().toLowerCase() : "";
 }
 
-// user_id / business_id are positive-integer SERIALs. Reject anything else so a
-// non-numeric :id becomes a clean 404 instead of a 22P02 invalid-input 500.
+// user_id / business_id are positive-integer SERIALs (32-bit INT4). Reject
+// anything else — including values beyond the INT4 range, which would surface
+// as a PG 22003 500 — so a bad :id becomes a clean 404 instead.
 function parsePositiveId(rawId, label) {
   const id = Number(rawId);
-  if (!Number.isInteger(id) || id <= 0) {
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
     throw createHttpError(404, `${label} ${rawId} not found`);
   }
   return id;
@@ -226,7 +227,18 @@ router.get("/users", async (req, res, next) => {
              ORDER BY b.business_id, bm.role
            ) FILTER (WHERE bm.membership_id IS NOT NULL),
            '[]'::json
-         ) AS memberships
+         ) AS memberships,
+         (SELECT json_build_object(
+            'courier_id', cp.courier_id,
+            'is_active', cp.is_active,
+            'phone_number', cp.phone_number,
+            'vehicle_type', cp.vehicle_type,
+            'assigned_branch_id', cp.assigned_branch_id
+          )
+            FROM couriers cp
+           WHERE cp.user_id = u.user_id
+           ORDER BY cp.is_active DESC, cp.courier_id DESC
+           LIMIT 1) AS courier_profile
        FROM users u
        LEFT JOIN business_memberships bm ON bm.user_id = u.user_id
        LEFT JOIN businesses b ON b.business_id = bm.business_id
@@ -380,6 +392,7 @@ router.post("/users", async (req, res, next) => {
 // body: { is_active }. Deactivating also deletes the user's live sessions so the
 // change takes effect immediately.
 router.patch("/users/:id", async (req, res, next) => {
+  const client = await getPool().connect();
   try {
     const userId = parsePositiveId(req.params.id, "User");
     const isActive = req.body?.is_active;
@@ -390,22 +403,179 @@ router.patch("/users/:id", async (req, res, next) => {
       throw createHttpError(400, "Platform admins cannot deactivate their own account.");
     }
 
-    const { rows } = await query(
+    await client.query("BEGIN");
+    // Serialize concurrent deactivations. Row locks alone cannot: two admins
+    // deactivating each other lock different rows, both count 2 active admins,
+    // and both commit to zero. The transaction-scoped advisory lock makes the
+    // check-and-update atomic, so the second transaction re-reads the
+    // post-commit state and is refused. Defense-in-depth: the self-check
+    // above already blocks the common path.
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext('linko:admin-user-deactivate'))",
+    );
+    const locked = await client.query(
+      `SELECT user_id, global_role FROM users WHERE user_id = $1 FOR UPDATE`,
+      [userId],
+    );
+    if (locked.rows.length === 0) {
+      throw createHttpError(404, `User ${userId} not found`);
+    }
+    if (
+      isActive === false &&
+      locked.rows[0].global_role === "platform_admin"
+    ) {
+      const { rows: adminRows } = await client.query(
+        `SELECT COUNT(*)::int AS active_admins
+           FROM users
+          WHERE global_role = 'platform_admin' AND is_active`,
+      );
+      if (adminRows[0].active_admins <= 1) {
+        throw createHttpError(
+          400,
+          "Cannot deactivate the last active platform administrator.",
+        );
+      }
+    }
+
+    const { rows } = await client.query(
       `UPDATE users SET is_active = $1 WHERE user_id = $2
        RETURNING user_id, full_name, email, global_role, is_active, created_at`,
       [isActive, userId],
     );
-    if (rows.length === 0) {
-      throw createHttpError(404, `User ${userId} not found`);
-    }
 
     if (isActive === false) {
-      await query("DELETE FROM auth_sessions WHERE user_id = $1", [userId]);
+      await client.query("DELETE FROM auth_sessions WHERE user_id = $1", [userId]);
     }
 
+    await client.query("COMMIT");
     res.json(rows[0]);
   } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
     next(asClientError(err));
+  } finally {
+    client.release();
+  }
+});
+
+// Reactivates a soft-deleted couriers row (or creates one) for a user the
+// users list flags with a missing courier profile. Memberships are never
+// touched here -- migration 022 already anchors courier memberships on the
+// canonical LINKO Logistics business, and the uq_couriers_user_active partial
+// unique index stays the single writer-side guard against duplicate profiles.
+router.post("/users/:id/courier-profile", async (req, res, next) => {
+  const userId = parsePositiveId(req.params.id, "User");
+  const client = await getPool().connect();
+  try {
+    const body = req.body ?? {};
+    const phoneNumber = typeof body.phone_number === "string" ? body.phone_number.trim() : "";
+    const vehicleType = typeof body.vehicle_type === "string" ? body.vehicle_type.trim() : "";
+    if (phoneNumber === "") {
+      throw createHttpError(400, "phone_number is required");
+    }
+    if (vehicleType === "") {
+      throw createHttpError(400, "vehicle_type is required");
+    }
+    // couriers.phone_number / vehicle_type are VARCHAR(20) / VARCHAR(30);
+    // reject overlong values here so they fail with a field-specific 400
+    // instead of a PG 22001 (string right truncation) 500.
+    if (phoneNumber.length > 20) {
+      throw createHttpError(400, "phone_number must be 20 characters or fewer");
+    }
+    if (vehicleType.length > 30) {
+      throw createHttpError(400, "vehicle_type must be 30 characters or fewer");
+    }
+    const branchProvided =
+      body.assigned_branch_id !== undefined && body.assigned_branch_id !== null;
+    let assignedBranchId = null;
+    if (branchProvided) {
+      assignedBranchId = Number(body.assigned_branch_id);
+      if (
+        !Number.isInteger(assignedBranchId) ||
+        assignedBranchId <= 0 ||
+        assignedBranchId > 2147483647
+      ) {
+        throw createHttpError(400, "assigned_branch_id must be a positive integer");
+      }
+    }
+
+    await client.query("BEGIN");
+    const locked = await client.query(
+      `SELECT u.user_id, u.full_name, u.is_active,
+              EXISTS (
+                SELECT 1 FROM business_memberships bm
+                 WHERE bm.user_id = u.user_id AND bm.role = 'courier'
+              ) AS has_courier_role
+         FROM users u
+        WHERE u.user_id = $1
+        FOR UPDATE OF u`,
+      [userId],
+    );
+    const user = locked.rows[0];
+    if (!user) {
+      throw createHttpError(404, `User ${userId} not found`);
+    }
+    if (!user.is_active || !user.has_courier_role) {
+      throw createHttpError(
+        400,
+        "Courier profiles can only be saved for active users with the courier role.",
+      );
+    }
+    if (branchProvided) {
+      const branch = await client.query(
+        "SELECT 1 FROM branches WHERE branch_id = $1 AND is_active",
+        [assignedBranchId],
+      );
+      if (branch.rows.length === 0) {
+        throw createHttpError(400, "assigned_branch_id must reference an active branch");
+      }
+    }
+
+    // Prefer an active row, else the most recent one (same preference the
+    // users list uses when surfacing courier_profile).
+    const existing = await client.query(
+      `SELECT courier_id, is_active FROM couriers WHERE user_id = $1
+        ORDER BY is_active DESC, courier_id DESC
+        LIMIT 1
+        FOR UPDATE`,
+      [userId],
+    );
+
+    let saved;
+    if (existing.rows[0]?.is_active) {
+      throw createHttpError(409, "This user already has an active courier profile.");
+    }
+    if (existing.rows[0]) {
+      const { rows } = await client.query(
+        `UPDATE couriers
+            SET phone_number = $2, vehicle_type = $3,
+                assigned_branch_id = $4, is_active = true
+          WHERE courier_id = $1
+          RETURNING courier_id, is_active, phone_number, vehicle_type, assigned_branch_id`,
+        [existing.rows[0].courier_id, phoneNumber, vehicleType, assignedBranchId],
+      );
+      saved = rows[0];
+    } else {
+      const { rows } = await client.query(
+        `INSERT INTO couriers (full_name, user_id, phone_number, vehicle_type, assigned_branch_id, is_active)
+         VALUES ($1, $2, $3, $4, $5, true)
+         RETURNING courier_id, is_active, phone_number, vehicle_type, assigned_branch_id`,
+        [user.full_name, userId, phoneNumber, vehicleType, assignedBranchId],
+      );
+      saved = rows[0];
+    }
+
+    await client.query("COMMIT");
+    res.json(saved);
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    if (err?.code === "23505") {
+      // A concurrent request reactivated this user's profile first.
+      next(createHttpError(409, "This user already has an active courier profile."));
+    } else {
+      next(asClientError(err));
+    }
+  } finally {
+    client.release();
   }
 });
 

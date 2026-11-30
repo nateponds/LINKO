@@ -27,6 +27,12 @@ import {
   readBusinessFilters,
 } from "../features/admin/adminAnalytics";
 import { userRoleSummary } from "../features/admin/userRoleSummary";
+import {
+  courierProfileErrorsFromApi,
+  missingCourierProfile,
+} from "../features/admin/courierProfile";
+import CourierProfileSetup from "../features/admin/CourierProfileSetup.jsx";
+import { useAuth } from "../auth/AuthProvider";
 import { TableSkeleton } from "../components/ui/pageSkeletons";
 import "./AdminDashboardPage.css";
 
@@ -171,6 +177,13 @@ export default function AdminDashboardPage() {
   const [lookupId, setLookupId] = useState("");
   const [lookupError, setLookupError] = useState("");
   const [confirm, setConfirm] = useState(null);
+  const { user } = useAuth();
+  // Missing-courier-profile remediation (issue #86): scoped per target row so
+  // two expanded setup forms never show each other's field errors.
+  const [profileSaving, setProfileSaving] = useState(null);
+  const [profileTarget, setProfileTarget] = useState(null);
+  const [profileErrors, setProfileErrors] = useState({});
+  const [profileNotice, setProfileNotice] = useState("");
   const [outcomePeriod, setOutcomePeriod] = useState("all");
   const [outcomeState, setOutcomeState] = useState({ data: null, error: null, key: null });
   const [stuck, setStuck] = useState({ count: null, error: null, loading: true });
@@ -274,6 +287,36 @@ export default function AdminDashboardPage() {
       await apiSend(`/api/admin/users/${userId}`, { method: "PATCH", body: { is_active: nextActive } });
       usersResource.reload();
     } catch (error) { setMutationError({ section: "users", message: error.message }); } finally { setMutatingId(null); }
+  }
+
+  // The saved notice mirrors the tier-save pattern: a brief status banner that
+  // dismisses itself so it never reads as a persistent state change.
+  useEffect(() => {
+    if (!profileNotice) return undefined;
+    const timer = window.setTimeout(() => setProfileNotice(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [profileNotice]);
+
+  async function saveCourierProfile(userId, payload) {
+    setProfileSaving(userId);
+    setProfileTarget(userId);
+    setProfileErrors({});
+    setMutationError(null);
+    try {
+      await apiSend(`/api/admin/users/${userId}/courier-profile`, { method: "POST", body: payload });
+      setProfileTarget(null);
+      setProfileErrors({});
+      setProfileNotice("Courier profile saved. The courier now appears in Logistics Management.");
+      usersResource.reload();
+    } catch (error) {
+      const fieldErrors = courierProfileErrorsFromApi(error.message);
+      setProfileErrors(fieldErrors);
+      if (Object.keys(fieldErrors).length === 0) {
+        setMutationError({ section: "users", message: error.message });
+      }
+    } finally {
+      setProfileSaving(null);
+    }
   }
 
   async function toggleBusinessVerified(businessId, nextVerified) {
@@ -401,6 +444,7 @@ export default function AdminDashboardPage() {
           <div className="admin-section-head"><h2>Users</h2></div>
           {mutationError?.section === "users" && <AlertBanner variant="error">{mutationError.message}</AlertBanner>}
           {usersResource.error && <AlertBanner variant="error">Could not load users.</AlertBanner>}
+          {profileNotice && <AlertBanner variant="success" role="status">{profileNotice}</AlertBanner>}
           <div className="admin-list-toolbar">
             <SearchField value={usersSearch.value} onChange={usersSearch.setValue} onSubmit={usersSearch.submit} onClear={usersSearch.clear} label="Search users" placeholder="Name, email, business, or role" />
             <label className="admin-filter-select">
@@ -445,14 +489,23 @@ export default function AdminDashboardPage() {
                       cells={[
                         { key: "user", content: <>{entry.full_name ?? entry.email}<small>{entry.email}</small></> },
                         { key: "role", content: userRoleSummary(entry) },
-                        { key: "status", content: <Badge className={`status ${entry.is_active ? "notified" : "cancelled"}`}>{entry.is_active ? "Active" : "Inactive"}</Badge> },
-                        { key: "actions", content: <Button variant="outline" size="sm" disabled={busy} onClick={() => requestToggleUserActive(entry)}>{busy ? "Updating…" : entry.is_active ? "Deactivate" : "Reactivate"}</Button> },
+                        { key: "status", content: <><Badge className={`status ${entry.is_active ? "notified" : "cancelled"}`}>{entry.is_active ? "Active" : "Inactive"}</Badge>{missingCourierProfile(entry) ? <Badge variant="warning">Missing courier profile</Badge> : null}</> },
+                        { key: "actions", content: entry.user_id === user?.user_id ? <Button variant="outline" size="sm" disabled title="You cannot deactivate your own account.">Current account</Button> : <Button variant="outline" size="sm" disabled={busy} onClick={() => requestToggleUserActive(entry)}>{busy ? "Updating…" : entry.is_active ? "Deactivate" : "Reactivate"}</Button> },
                       ]}
                     >
                       <dl>
                         <div><dt>Memberships</dt><dd>{membershipSummary(entry.memberships)}</dd></div>
                         <div><dt>Created</dt><dd>{shortDate(entry.created_at)}</dd></div>
                       </dl>
+                      {missingCourierProfile(entry) ? (
+                        <CourierProfileSetup
+                          profile={entry.courier_profile}
+                          branches={branches}
+                          saving={profileSaving === entry.user_id}
+                          errors={profileTarget === entry.user_id ? profileErrors : {}}
+                          onSave={(payload) => { void saveCourierProfile(entry.user_id, payload); }}
+                        />
+                      ) : null}
                     </ExpandableTableRow>
                   );
                 })}</tbody>
