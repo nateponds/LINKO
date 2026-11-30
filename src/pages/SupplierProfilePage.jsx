@@ -24,6 +24,7 @@ import Badge from "../components/ui/Badge";
 import "../components/ui/Button.css";
 import { readListUrlState, updateListUrlState } from "../lib/pagination";
 import { apiPath, normalizePage, shouldClampPage } from "../features/suppliers/marketplacePagination";
+import { matchesStoreBusiness } from "../features/suppliers/storeOwnership";
 import { useAuth } from "../auth/AuthProvider";
 import { ROUTE_ACCESS } from "../auth/roleAccess";
 import { useCart } from "../context/CartProvider";
@@ -54,7 +55,7 @@ export default function SupplierProfilePage() {
   const { activeBusinessId, hasAnyRole } = useAuth();
   const canBuy = hasAnyRole(ROUTE_ACCESS["/cart"]);
   const isOwnStore =
-    String(activeBusinessId) === String(supplier?.business_id) &&
+    matchesStoreBusiness(activeBusinessId, supplier?.business_id) &&
     hasAnyRole(ROUTE_ACCESS["/inventory"]);
   // A ?product_id= deep link must land on the products tab, not the shop tab.
   const [activeTab, setActiveTab] = useState(() =>
