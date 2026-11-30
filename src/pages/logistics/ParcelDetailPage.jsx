@@ -17,7 +17,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { ACTION_ACCESS, ROUTE_ACCESS } from "../../auth/roleAccess";
 import { apiGet, apiSend } from "../../lib/api";
 import { LogisticsNotice } from "./LogisticsStates";
-import { nextStatusesForRole } from "./workflowHints";
+import { nextStatusesForRole, trackingActionLabel } from "./workflowHints";
 import { ParcelDetailSkeleton } from "../../components/ui/pageSkeletons";
 import "./logistics.css";
 
@@ -194,9 +194,9 @@ export default function ParcelDetailPage() {
     }
     if (selectedStatus === "Delivery Failed") {
       setConfirm({
-        title: "Record delivery failure?",
+        title: `${trackingActionLabel(selectedStatus)}?`,
         message: `Record parcel #${parcelId} to ${receiver} as Delivery Failed with reason "${formRemarks}"? This cannot be undone.`,
-        confirmLabel: "Record failure",
+        confirmLabel: trackingActionLabel(selectedStatus),
         onConfirm: () => { void submitTrackingUpdate(); },
       });
       return;
@@ -374,7 +374,7 @@ export default function ParcelDetailPage() {
                             onChange={e => { setFormStatus(e.target.value); setUpdateError(null); }}
                           >
                             {statusOptions.map((status) => (
-                              <option key={status} value={status}>{status}</option>
+                              <option key={status} value={status}>{canUpdateAssignment ? status : trackingActionLabel(status, parcel.current_status)}</option>
                             ))}
                           </select>
                         </label>
@@ -455,7 +455,7 @@ export default function ParcelDetailPage() {
                         disabled={updating || !selectedStatus}
                         className="update-submit"
                       >
-                        {updating ? "Saving..." : "Log Event"}
+                        {updating ? "Saving…" : canUpdateAssignment ? "Log event" : trackingActionLabel(selectedStatus, parcel.current_status)}
                       </button>
                     </>
                   ) : (

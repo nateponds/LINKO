@@ -10,7 +10,7 @@ import { apiGet, apiSend } from "../../lib/api";
 import { statusClass, shortDate } from "../../lib/format";
 import { allowedNext, ONE_TAP_REMARKS, FAIL_REASONS, TRACKING_STATUSES, isReturning } from "../../lib/statusWorkflow";
 import { LogisticsNotice } from "./LogisticsStates";
-import { COURIER_EMPTY_COPY } from "./workflowHints";
+import { COURIER_EMPTY_COPY, trackingActionLabel } from "./workflowHints";
 import { CourierCardsSkeleton } from "../../components/ui/pageSkeletons";
 import { formatAddress } from "../../features/settings/addressCopy";
 import "./logistics.css";
@@ -20,17 +20,6 @@ const ASSIGNMENT_TABS = [
   { value: "active", label: "My active parcels" },
   { value: "completed", label: "Completed" },
 ];
-
-const ACTION_LABELS = {
-  "Picked Up": "Confirm pickup",
-  "Arrived at Branch": "Record branch arrival",
-  "Departed Branch": "Record branch departure",
-  "Out for Delivery": "Start delivery",
-  "Delivery Failed": "Report delivery issue",
-  "Out for Return": "Start return to sender",
-  Delivered: "Mark delivered",
-  Returned: "Confirm returned",
-};
 
 function useAssignmentPage(path) {
   const [reloadVersion, setReloadVersion] = useState(0);
@@ -170,16 +159,16 @@ export default function CourierDashboardPage() {
         message: returned
           ? `Confirm parcel #${parcel.parcel_id} has been handed back to the sender? This closes the return and cannot be undone.`
           : `Mark parcel #${parcel.parcel_id} to ${receiver} as Delivered? This closes the delivery and cannot be undone.`,
-        confirmLabel: ACTION_LABELS[statusUpdate],
+        confirmLabel: trackingActionLabel(statusUpdate),
         onConfirm: () => { void handleQuickAction(parcel.parcel_id, statusUpdate, remarks); },
       });
       return;
     }
     if (statusUpdate === "Delivery Failed") {
       setConfirm({
-        title: "Record delivery failure?",
+        title: `${trackingActionLabel(statusUpdate)}?`,
         message: `Record parcel #${parcel.parcel_id} to ${receiver} as Delivery Failed with reason "${remarks}"? This cannot be undone.`,
-        confirmLabel: "Record failure",
+        confirmLabel: trackingActionLabel(statusUpdate),
         onConfirm: () => { void handleQuickAction(parcel.parcel_id, statusUpdate, remarks); },
       });
       return;
@@ -244,7 +233,7 @@ export default function CourierDashboardPage() {
                 {FAIL_REASONS.map((reason) => <option key={reason}>{reason}</option>)}
               </select>
               <div className="parcel-card-actions">
-                <button className="courier-action-primary" type="submit" disabled={disabled || !failure.reason}>{pending ? "Saving…" : "Record issue"}</button>
+                <button className="courier-action-primary" type="submit" disabled={disabled || !failure.reason}>{pending ? "Saving…" : trackingActionLabel("Delivery Failed")}</button>
                 <button className="courier-action" type="button" disabled={disabled} onClick={() => { setFailure(null); requestAnimationFrame(() => document.getElementById(`issue-${parcel.parcel_id}`)?.focus()); }}>Cancel</button>
               </div>
             </form>
@@ -253,7 +242,7 @@ export default function CourierDashboardPage() {
               {next.map((status) => (
                 <button key={status} id={status === "Delivery Failed" ? `issue-${parcel.parcel_id}` : undefined} type="button" className={next.length === 1 || status === "Delivered" ? "courier-action-primary" : "courier-action"} disabled={disabled} onClick={() => handleQuickActionClick(parcel, status)}>
                   {status === "Delivered" && <Check size={17} aria-hidden="true" />}
-                  {pendingAction?.parcelId === parcel.parcel_id && pendingAction.status === status ? "Saving…" : status === "Out for Delivery" && parcel.current_status === "Delivery Failed" ? "Retry delivery" : ACTION_LABELS[status]}
+                  {pendingAction?.parcelId === parcel.parcel_id && pendingAction.status === status ? "Saving…" : trackingActionLabel(status, parcel.current_status)}
                 </button>
               ))}
             </div>

@@ -77,6 +77,6 @@ test("landing styles use LINKO brand tokens", async () => {
 
 test("supplier CTA is registration-only and hidden for signed-in users", async () => {
   const page = await readFile(new URL("../../pages/LandingPage.jsx", import.meta.url), "utf8");
-  assert.match(page, /\{!signedIn && \([\s\S]*?<Link to="\/register">Become a supplier<\/Link>/);
+  assert.match(page, /\{!signedIn && \([\s\S]*?<h4>Suppliers<\/h4>\s*<Link to="\/register">Create account<\/Link>/);
   assert.doesNotMatch(page, /become-a-supplier/);
 });

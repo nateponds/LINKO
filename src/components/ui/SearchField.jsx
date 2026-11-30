@@ -6,6 +6,7 @@ function SearchField({
   onSubmit,
   onClear,
   label = "Search",
+  clearLabel = `Clear ${label.toLowerCase()}`,
   placeholder = "Search",
   id,
   disabled = false,
@@ -40,7 +41,7 @@ function SearchField({
           onChange={(event) => onChange?.(event.target.value)}
         />
         {value && (
-          <button type="button" onClick={clear} disabled={disabled} aria-label={`Clear ${label.toLowerCase()}`}>
+          <button type="button" onClick={clear} disabled={disabled} aria-label={clearLabel}>
             Clear
           </button>
         )}

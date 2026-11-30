@@ -274,7 +274,7 @@ export default function LogisticsManagementPage() {
   function requestRetireBranch(branch) {
     setConfirm({
       title: "Retire branch?",
-      message: `Retire branch ${branch.branch_name} (${branch.city_municipality}, ${branch.province})? This permanently removes it from all use, not just automatic assignment. Parcel history is kept.`,
+      message: `Retire branch ${branch.branch_name} (${branch.city_municipality}, ${branch.province})? The branch will no longer be available for parcel operations. Couriers assigned to the branch will be unassigned. Parcel history is kept.`,
       confirmLabel: "Retire branch",
       onConfirm: () => { void handleRetireBranch(branch); },
     });
@@ -332,7 +332,7 @@ export default function LogisticsManagementPage() {
   function requestDeleteCourier(courier) {
     setConfirm({
       title: "Delete courier?",
-      message: `Delete courier ${courier.full_name}? This cannot be undone.`,
+      message: `Delete courier ${courier.full_name}? The courier will no longer be available for new assignments. This cannot be undone here.`,
       confirmLabel: "Delete courier",
       onConfirm: () => { void handleDeleteCourier(courier); },
     });

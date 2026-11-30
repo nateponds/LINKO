@@ -99,12 +99,12 @@ export default function LoginPage() {
               {submitError && <p className="auth-error" role="alert">{submitError}</p>}
 
               <button type="submit" className="auth-submit" disabled={submitting}>
-                {submitting ? "Signing in..." : "Sign in"}
+                {submitting ? "Logging in..." : "Log in"}
               </button>
             </form>
 
             <p className="auth-alt">
-              New to LINKO? <Link to="/register">Create an account</Link>
+              New to LINKO? <Link to="/register">Create account</Link>
             </p>
           </div>
         </div>

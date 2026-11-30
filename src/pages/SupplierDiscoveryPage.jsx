@@ -84,7 +84,7 @@ function SupplierDiscoveryPage() {
               <div className="market-intro__copy">
                 <h1>Your next restock<br />starts here.</h1>
                 <p>Find wholesale essentials and the people who supply them.</p>
-                <a href="#browse-wholesalers" className="market-intro__link">Explore wholesalers <ArrowRight size={17} /></a>
+                <a href="#browse-wholesalers" className="market-intro__link">Browse wholesalers <ArrowRight size={17} /></a>
               </div>
               <img src={imageForCategory("Produce", 800)} alt="Fresh produce available from wholesale suppliers" className="market-intro__image" />
             </section>

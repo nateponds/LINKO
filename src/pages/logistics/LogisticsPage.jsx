@@ -227,7 +227,7 @@ export default function LogisticsPage() {
                       <p className="courier-load-state" role="status">Loading courier loads…</p>
                     ) : courierResource.error ? (
                       <p className="courier-load-state courier-load-error" role="alert">
-                        Could not load couriers. <Button variant="outline" size="sm" onClick={courierResource.reload}>Retry</Button>
+                        Could not load couriers. <Button variant="outline" size="sm" onClick={courierResource.reload}>Try again</Button>
                       </p>
                     ) : courierResource.items.length === 0 ? (
                       <p className="courier-load-state">No active couriers found.</p>
@@ -276,7 +276,7 @@ export default function LogisticsPage() {
                 Could not load workload counts. <Button variant="outline" size="sm" onClick={() => {
                   setDecisionState((previous) => ({ ...previous, error: null, loading: true }));
                   setDecisionReload((version) => version + 1);
-                }}>Retry</Button>
+                }}>Try again</Button>
               </p>
             )}
           </section>

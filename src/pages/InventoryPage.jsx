@@ -771,7 +771,7 @@ export default function InventoryPage() {
                   {createdProductId ? "Close" : "Cancel"}
                 </button>
                 <button type="submit" className="btn-primary" disabled={saving}>
-                  {saving ? "Saving…" : "Save Item"}
+                  {saving ? "Saving…" : editingId ? "Save changes" : "Save product"}
                 </button>
               </div>
             </form>

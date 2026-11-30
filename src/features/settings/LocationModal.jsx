@@ -32,6 +32,7 @@ const INITIAL_MAP_STATUS = import.meta.env.VITE_MAPBOX_TOKEN ? "loading" : "no-t
 export default function LocationModal({ open, onClose, onSaved, address = null }) {
   const { activeBusiness, refreshAuth } = useAuth();
   const copy = addressBookCopy(activeBusiness);
+  const modalNoun = copy.modalTitle.toLowerCase();
   const isEdit = Boolean(address?.address_id);
   
   const [form, setForm] = useState(() => toForm(address));
@@ -132,7 +133,7 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
         <div className="settings-modal-header">
           <div className="settings-modal-title-group">
             <h2 id="location-modal-title" className="settings-modal-title">
-              {isEdit ? `Edit ${copy.modalTitle}` : `Add ${copy.modalTitle}`}
+              {isEdit ? `Edit ${modalNoun}` : `Add ${modalNoun}`}
             </h2>
             <p id="location-modal-description" className="settings-modal-subtitle">
               {copy.modalTitle} for {activeBusiness?.business_name}
