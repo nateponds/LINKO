@@ -1066,6 +1066,58 @@ controlling "Platform analytics (admin)" contract above for the payload and
 semantics. No active-business membership is required: platform admins hold no
 memberships, so no `X-Active-Business` scoping applies.
 
+### 4.7 `GET /api/admin/products`
+
+Platform admin only (unauthenticated `401`, non-admin `403`). Paginated
+moderation list: active products plus administratively hidden ones
+(`is_active = TRUE OR removed_at IS NOT NULL`). Owner-deleted rows
+(`is_active = FALSE AND removed_at IS NULL`) never appear. Query params
+`page`, `limit` (10/25/50), and `q` (matches product name or wholesaler
+business name, case-insensitive). Stable order: active first, then product
+name, then product ID; the count query applies identical conditions. No
+`X-Active-Business` scoping applies.
+
+```json
+{
+  "items": [
+    {
+      "product_id": 12,
+      "business_id": 3,
+      "business_name": "Cebu Fresh Wholesale",
+      "product_name": "Bottled Spring Water 500ml",
+      "sku": "WATER-500",
+      "unit_price": "18.00",
+      "stock_quantity": 240,
+      "image_url": null,
+      "is_active": false,
+      "removed_at": "2026-12-01T02:15:00.000Z",
+      "removal_reason": "Prohibited item",
+      "removed_by": 1,
+      "removed_by_name": "Pia Platform Admin",
+      "is_hidden": true
+    }
+  ],
+  "pagination": { "page": 1, "limit": 10, "total_items": 1, "total_pages": 1 }
+}
+```
+
+`is_hidden` is derived from `removed_at IS NOT NULL`; `removed_by_name` is
+`null` when the acting user's account was deleted (migration 029 sets
+`removed_by` to `NULL` on delete).
+
+### 4.8 `POST /api/admin/products/:id/restore`
+
+Platform admin only. Reverses an administrative takedown. In one transaction,
+restores only rows where `removed_at IS NOT NULL`: sets `is_active = TRUE`,
+clears `removed_at`, and updates `updated_at`; `removed_by` and
+`removal_reason` are retained as historical audit (same semantics as the
+owner relist in §2b.8). Notifies the owning business with type `success`.
+Returns `200` with `product_id`, `business_id`, `product_name`, `is_active`,
+and `is_hidden: false`. Missing, owner-deleted, or already-active products
+return `404` with no changes. A clash with the active-SKU partial unique index
+(migration 005) returns `409` with a message directing the wholesaler to change
+the conflicting product's SKU, and rolls back.
+
 ---
 
 ## 5. Business Location Settings & Session Location State (Sprint 13)

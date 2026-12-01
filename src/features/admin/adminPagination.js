@@ -1,4 +1,4 @@
-import { buildListPath } from "../lib/pagination.js";
+import { buildListPath } from "../../lib/pagination.js";
 
 // Builds a paginated admin list URL. `filters` carries the business drilldown
 // params (type, is_verified, from, to) used by the analytics deep links;

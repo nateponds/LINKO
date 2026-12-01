@@ -9,16 +9,21 @@ import DecisionStrip from "../components/DecisionStrip";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
-import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useListUrlState } from "../hooks/useListUrlState";
 import { usePaginatedResource } from "../hooks/usePaginatedResource";
+import {
+  useClampListPage,
+  useDebouncedListSearch,
+  useVisibleRows,
+} from "../hooks/useListControls";
 import { apiGet, apiSend } from "../lib/api";
 import { shortDate } from "../lib/format";
 import { formatRoleLabel } from "../auth/roleAccess";
-import { buildAdminListPath } from "./adminPagination";
+import { buildAdminListPath } from "../features/admin/adminPagination";
 // Explicit .jsx keeps this import from resolving to adminAnalytics.js
 // (the pure module) on case-insensitive filesystems.
 import AdminAnalytics from "../features/admin/AdminAnalytics.jsx";
+import AdminProducts from "../features/admin/AdminProducts.jsx";
 import {
   BUSINESS_FILTER_KEYS,
   BUSINESS_TYPE_OPTIONS,
@@ -101,46 +106,6 @@ function EmptyList({ query, hasFilters, label, onClear, onClearFilters }) {
       <p>No {label} yet.</p>
     </div>
   );
-}
-
-function useDebouncedListSearch({ q, setQuery }) {
-  const [value, setValue] = useState(q);
-  const debouncedValue = useDebouncedValue(value, 300);
-
-  useEffect(() => {
-    // URL navigation (reload/back/forward) is the source of truth.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setValue(q);
-  }, [q]);
-
-  useEffect(() => {
-    if (debouncedValue !== q) setQuery(debouncedValue);
-  }, [debouncedValue, q, setQuery]);
-
-  return { value, setValue, submit: () => setQuery(value), clear: () => { setValue(""); setQuery(""); } };
-}
-
-function useClampListPage({ page, setPage }, pagination) {
-  useEffect(() => {
-    if (!pagination) return;
-    const totalPages = pagination.total_pages ?? 0;
-    const target = totalPages > 0 ? Math.min(page, totalPages) : 1;
-    if (target !== page) setPage(target);
-  }, [page, pagination, setPage]);
-}
-
-function useVisibleRows(resource) {
-  const [rows, setRows] = useState([]);
-
-  useEffect(() => {
-    if (resource.data) {
-      // Preserve the last fulfilled page while a new page is requested.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setRows(resource.items);
-    }
-  }, [resource.data, resource.items]);
-
-  return rows;
 }
 
 export default function AdminDashboardPage() {
@@ -593,6 +558,7 @@ export default function AdminDashboardPage() {
           </div>
           <PaginationControls pagination={businessesPagination} onPageChange={businessesList.setPage} onLimitChange={businessesList.setLimit} disabled={businessesResource.loading} ariaLabel="Businesses pagination" />
         </section>
+        <AdminProducts />
         <ConfirmDialog
           open={!!confirm}
           title={confirm?.title}

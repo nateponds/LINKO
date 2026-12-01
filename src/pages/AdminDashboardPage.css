@@ -144,6 +144,42 @@
     min-width: 0;
   }
 
+  /* The search row is a flex item whose default min-width is its min-content
+     width; once the Clear button appears that exceeds a 320px viewport and
+     overflows the section. Let it shrink like the input does. */
+  .admin-list-toolbar .list-search__input-wrap {
+    min-width: 0;
+  }
+
+  /* Hide-product modal: the reason field's <label> is a bare inline wrapper, so
+     give the form and field the same stacked treatment as .admin-form-grid. */
+  .admin-product-hide-modal form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .admin-product-hide-modal form label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.82rem;
+    color: var(--color-muted);
+    font-weight: 600;
+  }
+
+  .admin-product-hide-modal textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 9px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.9rem;
+    resize: vertical;
+  }
+
   .admin-filter-select {
     align-items: center;
     display: flex;
