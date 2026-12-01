@@ -115,8 +115,11 @@ export default function LogisticsPage() {
 
   const hasOtherParcelFilters = Boolean(list.q || statusFilter !== "All" || assignmentFilter || agingFilter || stuckFilter || courierIdFilter);
   const hasParcelFilters = hasOtherParcelFilters || overdueFilter;
-  const selectedCourier = courierResource.items.find((courier) => String(courier.courier_id) === selectedCourierId) ?? null;
-  const activeCourier = courierResource.items.find((courier) => String(courier.courier_id) === courierIdFilter) ?? null;
+  // Keep the last courier page on screen while the next one loads.
+  const courierData = courierResource.data ?? courierResource.staleData;
+  const courierItems = courierData?.items ?? [];
+  const selectedCourier = courierItems.find((courier) => String(courier.courier_id) === selectedCourierId) ?? null;
+  const activeCourier = courierItems.find((courier) => String(courier.courier_id) === courierIdFilter) ?? null;
 
   useEffect(() => {
     if (!canAssign) return undefined;
@@ -139,7 +142,9 @@ export default function LogisticsPage() {
 
     return () => controller.abort();
   }, [canAssign, decisionReload]);
-  const pageData = resource.loading || resource.error ? null : resource.data ?? resource.staleData;
+  // Keep the current page on screen while the next one loads, so the page
+  // does not shrink and throw the scroll position back up.
+  const pageData = resource.error ? null : resource.data ?? resource.staleData;
   const parcels = pageData?.items ?? null;
   const pagination = pageData?.pagination ?? null;
 
@@ -252,13 +257,13 @@ export default function LogisticsPage() {
                     <strong>Active courier load</strong>
                   </summary>
                   <div className="courier-load-content">
-                    {courierResource.loading && courierResource.items.length === 0 ? (
+                    {courierResource.loading && courierItems.length === 0 ? (
                       <p className="courier-load-state" role="status">Loading courier loads…</p>
                     ) : courierResource.error ? (
                       <p className="courier-load-state courier-load-error" role="alert">
                         Could not load couriers. <Button variant="outline" size="sm" onClick={courierResource.reload}>Try again</Button>
                       </p>
-                    ) : courierResource.items.length === 0 ? (
+                    ) : courierItems.length === 0 ? (
                       <p className="courier-load-state">No active couriers found.</p>
                     ) : (
                       <>
@@ -270,7 +275,7 @@ export default function LogisticsPage() {
                             onChange={(event) => setPickedCourierId(event.target.value)}
                           >
                             <option value="">Choose a courier</option>
-                            {courierResource.items.map((courier) => (
+                            {courierItems.map((courier) => (
                               <option key={courier.courier_id} value={String(courier.courier_id)}>
                                 {courier.full_name}
                               </option>
@@ -288,7 +293,7 @@ export default function LogisticsPage() {
                           ) : null}
                         </div>
                         <PaginationControls
-                          pagination={courierResource.pagination}
+                          pagination={courierData?.pagination}
                           disabled={courierResource.loading}
                           onPageChange={setCourierPage}
                           onLimitChange={(limit) => { setCourierLimit(limit); setCourierPage(1); }}

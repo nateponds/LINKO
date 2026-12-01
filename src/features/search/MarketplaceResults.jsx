@@ -98,7 +98,8 @@ function MarketplaceResults({ ProductCardComponent, SupplierCardComponent, onOpe
     setSearchParams(searchParamsWithoutQuery(searchParams));
   }
 
-  const bothEmpty = !loading && !error && products.length === 0 && suppliers.length === 0;
+  const hasResults = products.length > 0 || suppliers.length > 0;
+  const bothEmpty = !loading && !error && !hasResults;
   const scope = category ? <> in <strong>{category}</strong></> : null;
 
   return (
@@ -111,7 +112,7 @@ function MarketplaceResults({ ProductCardComponent, SupplierCardComponent, onOpe
         <button type="button" className="link-button" onClick={clearSearch}>Clear search</button>
       </div>
 
-      {loading && <p className="grid-empty">Searching products and suppliers…</p>}
+      {loading && !hasResults && <p className="grid-empty">Searching products and suppliers…</p>}
       {error && <AlertBanner variant="error" action={<Button variant="outline" size="sm" onClick={() => setAttempt((previous) => previous + 1)}>Try again</Button>}>Could not load search results.</AlertBanner>}
       {bothEmpty && (
         <div className="marketplace-results__empty">
@@ -122,7 +123,7 @@ function MarketplaceResults({ ProductCardComponent, SupplierCardComponent, onOpe
         </div>
       )}
 
-      {!loading && !error && !bothEmpty && (
+      {!error && hasResults && (
         <>
           <section className="home-section" aria-label="Matching products">
             <div className="home-section-head">

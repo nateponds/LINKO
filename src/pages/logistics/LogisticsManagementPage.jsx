@@ -549,8 +549,8 @@ export default function LogisticsManagementPage() {
 
   const canManageTiers = hasAnyRole(ACTION_ACCESS.manageServiceTiers);
   const tierColumnCount = canManageTiers ? 6 : 5;
-  const branchesPagination = branchesResource.pagination ?? { page: branchesList.page, limit: branchesList.limit, total_items: 0, total_pages: 0 };
-  const couriersPagination = couriersResource.pagination ?? { page: couriersList.page, limit: couriersList.limit, total_items: 0, total_pages: 0 };
+  const branchesPagination = branchesResource.pagination ?? branchesResource.staleData?.pagination ?? { page: branchesList.page, limit: branchesList.limit, total_items: 0, total_pages: 0 };
+  const couriersPagination = couriersResource.pagination ?? couriersResource.staleData?.pagination ?? { page: couriersList.page, limit: couriersList.limit, total_items: 0, total_pages: 0 };
 
   return (
     <AppLayout>
