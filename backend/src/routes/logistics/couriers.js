@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { query } from "../../db.js";
+import { getPool, query } from "../../db.js";
 import { requireAnyRole, requireAuth } from "../../middleware/auth.js";
 import { courierActiveLoadJoin } from "../../services/parcelRouting.js";
 import {
@@ -10,6 +10,7 @@ import {
   asClientError,
   createHttpError,
   hasOwn,
+  LATEST_PARCEL_LOG_SQL,
   LOGISTICS_OPS_ROLES,
   LOGISTICS_REFERENCE_READ_ROLES,
   TERMINAL_TRACKING_STATUS_LIST,
@@ -141,17 +142,57 @@ router.delete(
   requireAuth,
   requireAnyRole(LOGISTICS_OPS_ROLES),
   async (req, res, next) => {
+    // Strict route-id validation: a non-numeric or out-of-range id must be a
+    // clean 400, never a 22P02 / 22003 database error. The digits-only pattern
+    // also rejects JS-number oddities such as "0x10", "1e2", and "12.0".
+    if (!/^[1-9]\d*$/.test(req.params.id) || Number(req.params.id) > 2147483647) {
+      return next(createHttpError(400, "courier id must be a positive integer"));
+    }
+    const courierId = Number(req.params.id);
+    const client = await getPool().connect();
     try {
-      const { rowCount } = await query(
-        "UPDATE couriers SET is_active = false WHERE courier_id = $1 AND is_active",
-        [req.params.id],
+      await client.query("BEGIN");
+      const locked = await client.query(
+        "SELECT courier_id FROM couriers WHERE courier_id = $1 AND is_active FOR UPDATE",
+        [courierId],
       );
-      if (!rowCount) {
-        return next(createHttpError(404, `Courier ${req.params.id} not found`));
+      if (locked.rows.length === 0) {
+        // Thrown, not next()ed: the open transaction must reach the catch's
+        // ROLLBACK, or the released client leaks "idle in transaction" state
+        // and later borrowers inherit (and can silently abort) its writes.
+        throw createHttpError(404, `Courier ${req.params.id} not found`);
       }
+
+      // Same active-load definition as GET /couriers (latest tracking log per
+      // parcel, non-terminal statuses): a courier holding active loads cannot
+      // be soft-deleted, or their parcels would strand outside every scope.
+      const active = await client.query(
+        `SELECT COUNT(*)::int AS count
+           FROM parcels p
+           ${LATEST_PARCEL_LOG_SQL}
+          WHERE latest.courier_id = $1
+            AND latest.status_update <> ALL($2::text[])`,
+        [courierId, TERMINAL_TRACKING_STATUS_LIST],
+      );
+      const activeCount = Number(active.rows[0].count);
+      if (activeCount > 0) {
+        throw createHttpError(
+          409,
+          `Cannot delete courier: ${activeCount} active parcel(s); reassign them first.`,
+        );
+      }
+
+      await client.query(
+        "UPDATE couriers SET is_active = false WHERE courier_id = $1",
+        [courierId],
+      );
+      await client.query("COMMIT");
       res.status(204).end();
     } catch (e) {
+      await client.query("ROLLBACK").catch(() => {});
       next(asClientError(e));
+    } finally {
+      client.release();
     }
   },
 );

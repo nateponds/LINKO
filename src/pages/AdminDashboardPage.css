@@ -166,6 +166,45 @@
     padding: 6px 10px;
   }
 
+  .admin-profile-form {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+  .admin-profile-form-note {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+  }
+  .admin-profile-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+    gap: 0.6rem;
+  }
+  .admin-profile-field {
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+  }
+  .admin-profile-field > span {
+    font-weight: 600;
+  }
+  .admin-profile-field input,
+  .admin-profile-field select {
+    background: var(--color-surface-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    font: inherit;
+    min-height: 40px;
+    padding: 6px 10px;
+  }
+  .admin-profile-error {
+    color: var(--color-danger);
+    font-size: 0.8rem;
+    margin: 0;
+  }
+
 }
 
 .admin-compact-table {

@@ -17,6 +17,7 @@ export default function ConfirmDialog({
   message,
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
+  dismissOnly = false,
   onConfirm,
   onCancel,
 }) {
@@ -83,17 +84,20 @@ export default function ConfirmDialog({
           <h3 id={titleId}>{title}</h3>
           <p>{message}</p>
           <div className="confirm-dialog-actions">
+            {dismissOnly ? null : (
+              <button
+                type="button"
+                className="settings-btn settings-btn-outline"
+                ref={cancelButtonRef}
+                onClick={onCancel}
+              >
+                {cancelLabel}
+              </button>
+            )}
             <button
               type="button"
-              className="settings-btn settings-btn-outline"
-              ref={cancelButtonRef}
-              onClick={onCancel}
-            >
-              {cancelLabel}
-            </button>
-            <button
-              type="button"
-              className="settings-btn settings-btn-danger"
+              className={`settings-btn ${dismissOnly ? "settings-btn-outline" : "settings-btn-danger"}`}
+              ref={dismissOnly ? cancelButtonRef : undefined}
               onClick={onConfirm}
             >
               {confirmLabel}
