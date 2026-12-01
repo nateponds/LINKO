@@ -1,11 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AlertBanner from "../components/ui/AlertBanner";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import ListEmptyState from "../components/ui/ListEmptyState";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowLeftRight, FileText, RotateCcw } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
+import "../components/ui/Button.css";
+import { invoiceTotals } from "../features/invoices/invoiceTotals";
 import { apiGet } from "../lib/api";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
 import { useListUrlState } from "../hooks/useListUrlState";
+import { useListSearch } from "../hooks/useListSearch";
 import { peso, shortDate, statusClass } from "../lib/format";
 import { InvoiceDetailSkeleton, InvoiceListSkeleton } from "../components/ui/pageSkeletons";
 import "./InvoicePage.css";
@@ -125,38 +132,26 @@ export default function InvoicePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const list = useListUrlState();
+  const search = useListSearch(list);
 
-  const listQuery = new URLSearchParams({ page: String(list.page), limit: String(list.limit) });
-  if (list.q) listQuery.set("q", list.q);
+  const listQuery = new URLSearchParams({ page: String(search.page), limit: String(list.limit) });
+  if (search.q) listQuery.set("q", search.q);
   const listResource = useInvoicePage(`/api/invoices?${listQuery.toString()}`, !invoiceId);
-  const [searchDraft, setSearchDraft] = useState({ query: list.q, value: list.q });
-  const searchTimerRef = useRef(null);
-  if (searchDraft.query !== list.q) {
-    setSearchDraft({ query: list.q, value: list.q });
-  }
   const listData = listResource.data ?? listResource.staleData;
   const invoices = listData?.items ?? null;
   const listPagination = listData?.pagination ?? null;
   const [invoice, setInvoice] = useState(null);
   const [loadingInvoice, setLoadingInvoice] = useState(false);
   const [errorInvoice, setErrorInvoice] = useState(null);
-
-  useEffect(() => {
-    return () => window.clearTimeout(searchTimerRef.current);
-  }, []);
+  const items = invoice?.items ?? [];
+  const totals = invoice ? invoiceTotals(invoice) : null;
 
   useEffect(() => {
     const totalPages = listResource.data?.pagination?.total_pages ?? 0;
-    if (totalPages > 0 && list.page > totalPages) {
+    if (totalPages > 0 && search.page > totalPages) {
       list.update({ page: totalPages }, { replace: true });
     }
-  }, [list, listResource.data]);
-
-  function queueSearch(nextQuery) {
-    setSearchDraft({ query: list.q, value: nextQuery });
-    window.clearTimeout(searchTimerRef.current);
-    searchTimerRef.current = window.setTimeout(() => list.setQuery(nextQuery), 300);
-  }
+  }, [list, listResource.data, search.page]);
 
   useEffect(() => {
     let active = true;
@@ -169,7 +164,9 @@ export default function InvoicePage() {
         const data = await apiGet(`/api/invoices/${encodeURIComponent(invoiceId)}`);
         if (active) setInvoice(data);
       } catch (caughtError) {
-        if (active) setErrorInvoice(caughtError.message);
+        if (active) {
+          setErrorInvoice(caughtError.status === 404 ? "Could not find that invoice." : "Could not load invoice.");
+        }
       } finally {
         if (active) setLoadingInvoice(false);
       }
@@ -201,23 +198,9 @@ export default function InvoicePage() {
     <AppLayout>
       <div className="invoice-page">
         {invoiceId && <div className="invoice-subbar">
-          {invoiceId ? (
-            <button className="back-btn" onClick={handleBack}>
-              <ArrowLeft size={15} /> Back
-            </button>
-          ) : (
-            <div />
-          )}
-          <div className="invoice-subbar-right">
-            <span className="tracking-label">
-              {invoiceId ? "Invoice No." : "Invoices"}
-            </span>
-            <span className="tracking-number">
-              {invoiceId
-                ? (invoice?.invoice_number ?? `#${invoiceId}`)
-                : `${listPagination?.total_items ?? 0} visible`}
-            </span>
-          </div>
+          <button className="back-btn" onClick={handleBack}>
+            <ArrowLeft size={15} /> Back
+          </button>
         </div>}
 
         {!invoiceId ? (
@@ -229,19 +212,14 @@ export default function InvoicePage() {
               </div>
               <div className="invoice-list-actions">
                 <SearchField
+                  compact
                   className="invoice-list-search"
-                  value={searchDraft.value}
-                  onChange={queueSearch}
-                  onSubmit={(next) => {
-                    window.clearTimeout(searchTimerRef.current);
-                    list.setQuery(next);
-                  }}
-                  onClear={() => {
-                    window.clearTimeout(searchTimerRef.current);
-                    setSearchDraft({ query: list.q, value: "" });
-                    list.setQuery("");
-                  }}
+                  value={search.value}
+                  onChange={search.onChange}
+                  onSubmit={search.submit}
+                  onClear={() => search.submit("", { replace: true })}
                   label="Search invoices"
+                  clearLabel="Clear search"
                   placeholder="Search invoice, order, buyer, seller"
                 />
                 <FileText size={24} aria-hidden="true" />
@@ -251,21 +229,22 @@ export default function InvoicePage() {
             {invoices === null && listResource.loading ? (
               <InvoiceListSkeleton />
             ) : listResource.error && !invoices?.length ? (
-              <div className="invoice-error">
-                Could not load invoices: {listResource.error.message}
-              </div>
+              <AlertBanner variant="error" action={<Button variant="outline" size="sm" onClick={listResource.reload}>Try again</Button>}>Could not load invoices.</AlertBanner>
             ) : (invoices?.length ?? 0) === 0 ? (
-              <div className="invoice-error">
-                {list.q ? "No invoices match your search." : "No invoices are visible for this account yet."}
-                {list.q && (
-                  <button className="clear-list-filters" type="button" onClick={() => list.setQuery("")}>
-                    Clear search
-                  </button>
-                )}
+              <div className="table-card">
+                <ListEmptyState message={search.q ? "No invoices match your search." : "No invoices are visible for this account yet."}>
+                  {search.q && (
+                    <button className="clear-list-filters" type="button" onClick={() => search.submit("", { replace: true })}>
+                      Clear search
+                    </button>
+                  )}
+                </ListEmptyState>
               </div>
             ) : (
               <>
-                {listResource.error && <div className="invoice-error invoice-error--inline">Could not refresh invoices: {listResource.error.message}</div>}
+                {listResource.error && (
+                  <AlertBanner variant="error" action={<Button variant="outline" size="sm" onClick={listResource.reload}>Try again</Button>}>Could not refresh invoices. Showing previous results.</AlertBanner>
+                )}
                 <div className="invoice-list">
                   <div className="invoice-list-header" aria-hidden="true">
                     <span>Invoice</span>
@@ -300,11 +279,11 @@ export default function InvoicePage() {
                     </span>
                     <span>{shortDate(visibleInvoice.issued_at)}</span>
                     <span>{peso(visibleInvoice.total)}</span>
-                    <span
+                    <Badge
                       className={`status ${statusClass(statusLabel(visibleInvoice.order_status))}`}
                     >
                       {statusLabel(visibleInvoice.order_status)}
-                    </span>
+                    </Badge>
                   </Link>
                     );
                   })}
@@ -312,8 +291,8 @@ export default function InvoicePage() {
                 <PaginationControls
                   pagination={listPagination}
                   disabled={listResource.loading}
-                  onPageChange={list.setPage}
-                  onLimitChange={list.setLimit}
+                  onPageChange={(page) => list.update({ q: search.q, page })}
+                  onLimitChange={(limit) => list.update({ q: search.q, limit })}
                   ariaLabel="Invoice pagination"
                 />
               </>
@@ -321,7 +300,7 @@ export default function InvoicePage() {
           </div>
         ) : errorInvoice && !loadingInvoice ? (
           <div className="invoice-error">
-            We couldn't find that invoice: {errorInvoice}
+            {errorInvoice}
           </div>
         ) : loadingInvoice && !invoice ? (
           <InvoiceDetailSkeleton />
@@ -329,9 +308,9 @@ export default function InvoicePage() {
           <div className="invoice-wrap" aria-busy={loadingInvoice}>
             <aside className="parties">
               <div className="party-card">
-                <div className="shop-name">
-                  {invoice?.invoice_number ?? "-"}
-                </div>
+                <h1 className="invoice-title">
+                  Invoice {invoice?.invoice_number ?? `#${invoiceId}`}
+                </h1>
 
                 <div className="party-block">
                   <span className="field-label">Buyer Business</span>
@@ -361,17 +340,21 @@ export default function InvoicePage() {
                   </span>
                 </div>
                 <div className="party-block">
-                  <span className="field-label">Invoice Total</span>
-                  <span className="field-value invoice-total">
-                    {peso(invoice?.total)}
-                  </span>
-                </div>
-                <div className="party-block">
                   <span className="field-label">Item Quantity</span>
                   <span className="field-value muted">
                     {itemQuantity(invoice)} units
                   </span>
                 </div>
+                {totals && (
+                  <dl className="invoice-breakdown">
+                    <div><dt>Merchandise subtotal</dt><dd>{peso(totals.merchandiseSubtotal)}</dd></div>
+                    <div><dt>Delivery fee</dt><dd>{peso(totals.deliveryFee)}</dd></div>
+                    {totals.adjustment < 0 && (
+                      <div><dt>Adjustment</dt><dd>{peso(totals.adjustment)}</dd></div>
+                    )}
+                    <div className="invoice-total"><dt>Invoice total</dt><dd>{peso(totals.total)}</dd></div>
+                  </dl>
+                )}
               </div>
             </aside>
 
@@ -379,9 +362,9 @@ export default function InvoicePage() {
               <div className="status-head">
                 <div>
                   <span className="status-eyebrow">Invoice order status</span>
-                  <h1 className="status-title">
+                  <h2 className="status-title">
                     {statusLabel(invoice?.order_status)}
-                  </h1>
+                  </h2>
                   <span className="status-sub">
                     Issued {shortDate(invoice?.issued_at)} for order #
                     {invoice?.order_id ?? "-"}
@@ -389,10 +372,11 @@ export default function InvoicePage() {
                 </div>
 
                 <div className="status-actions">
-                  <Link to="/orders" className="action-link">
+                  {/* Navigation stays a real link, styled as the shared outline Button. */}
+                  <Link to="/orders" className="ui-btn ui-btn--outline ui-btn--sm">
                     <RotateCcw size={13} /> View orders
                   </Link>
-                  <Link to={{ pathname: "/invoices", search: listSearch() }} className="action-link">
+                  <Link to={{ pathname: "/invoices", search: listSearch() }} className="ui-btn ui-btn--outline ui-btn--sm">
                     <ArrowLeftRight size={13} /> All invoices
                   </Link>
                   <span className="delivery-query">
@@ -425,21 +409,21 @@ export default function InvoicePage() {
                 <table className="invoice-items-table">
                   <thead>
                     <tr>
-                      <th>Product</th>
-                      <th>SKU</th>
-                      <th>Qty</th>
-                      <th>Unit</th>
-                      <th>Total</th>
+                      <th scope="col">Product</th>
+                      <th scope="col" className="invoice-item-extra">SKU</th>
+                      <th scope="col" className="invoice-item-quantity">Qty</th>
+                      <th scope="col" className="invoice-item-extra">Unit</th>
+                      <th scope="col" className="invoice-item-total">Total</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(invoice?.items ?? []).map((item) => (
+                    {items.map((item) => (
                       <tr key={`${item.product_id}-${item.sku}`}>
                         <td>{item.product_name ?? "-"}</td>
-                        <td>{item.sku ?? "-"}</td>
-                        <td>{item.quantity ?? "-"}</td>
-                        <td>{peso(item.unit_price_snapshot)}</td>
-                        <td>{peso(item.line_total)}</td>
+                        <td className="invoice-item-extra">{item.sku ?? "-"}</td>
+                        <td className="invoice-item-quantity">{item.quantity ?? "-"}</td>
+                        <td className="invoice-item-extra">{peso(item.unit_price_snapshot)}</td>
+                        <td className="invoice-item-total">{peso(item.line_total)}</td>
                       </tr>
                     ))}
                   </tbody>

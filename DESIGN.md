@@ -80,6 +80,7 @@ Reuse the components below. For one-off or role-specific layouts, compose shared
 | `ConfirmDialog` | `src/components/ui/ConfirmDialog.jsx` | Destructive or high-impact confirmation dialog |
 | `PaginationControls` | `src/components/ui/PaginationControls.jsx` | Shared paginated list footer controls |
 | `SearchField` | `src/components/ui/SearchField.jsx` | Search form: stacked visible label above an input with Clear (shown when there is a value) and Search buttons; no icon. Pass `compact` for single-row page heads and toolbars (label becomes screen-reader-only; sets a default width that scoped page CSS may override). Use `className` only for outer layout/width, not container styling |
+| Marketplace typeahead (`MarketplaceSearch`) | `src/features/search/MarketplaceSearch.jsx` | Header search for products and suppliers with keyboard-accessible suggestions and a labeled Search button aligned with the input |
 | `ExpandableTableRow` | `src/components/ui/ExpandableTableRow.jsx` | Accessible collapsible detail rows for operational tables |
 | `Skeleton` / `SkeletonStatus` and page skeletons | `src/components/ui/Skeleton.jsx`, `src/components/ui/pageSkeletons.jsx` | Loading placeholders respecting reduced-motion preferences |
 | `Toast` | `src/components/ui/Toast.jsx` | Transient global notifications |
@@ -98,3 +99,7 @@ Reuse the components below. For one-off or role-specific layouts, compose shared
 - **Non-icon SVGs** such as brand marks, illustrations, or custom charts may use inline SVG when the artwork needs DOM integration. Keep the SVG in a dedicated component and add its exact file path with a purpose comment in `eslint.config.js`. The allowlist currently covers the parcel illustration in `AuthVisualPanel.jsx`. Use the suppression guidance in `CODING_STANDARDS.md` for other lint exceptions.
 - **Static styling** belongs in external CSS using tokens. Reserve inline `style` for runtime values such as computed coordinates or progress widths. ESLint warns on literal hex colors in JSX style objects, with the existing `Skeleton.jsx` exception.
 - **Accessibility:** Preserve `:focus-visible` outlines (`var(--color-accent)`), semantic buttons/links, and `useDialogFocus` on all custom dialogs.
+
+## 5. Default Sign-In Destination
+
+When there is no explicit redirect, platform admins land on `/admin` and users with an active wholesaler business land on `/dashboard`. Other marketplace members land on `/`. Sessions without marketplace access use their existing role destination or profile settings.

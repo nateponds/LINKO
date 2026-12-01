@@ -41,6 +41,10 @@ import {
 
 const router = Router();
 
+// Dispatch scans put a courier on the street, so the scan must say who. Both
+// statuses are edges of the shared transition map (see shared.js).
+const DISPATCH_COURIER_STATUSES = ["Out for Delivery", "Out for Return"];
+
 // Buyers pass the gate only for the single-parcel read (track-my-order);
 // the list below yields nothing for a buyer-only caller and every write
 // route layers its own tighter requireAnyRole without "buyer".
@@ -596,6 +600,22 @@ router.post(
           );
       if (!statusRule.allowed) {
         throw createHttpError(400, statusRule.message);
+      }
+
+      // Dispatch legs require an explicit courier: a coordinator/admin cannot
+      // send a parcel "Out for Delivery" / "Out for Return" from the branch
+      // pool. Omitting courier_id stays a valid unassignment on every other
+      // allowed status. Couriers are always server-stamped above, so this
+      // only ever binds privileged callers. Throwing here rolls the
+      // transaction back - no scan, no assignment change, no side effects.
+      if (
+        effectiveCourierId === null &&
+        DISPATCH_COURIER_STATUSES.includes(status_update)
+      ) {
+        throw createHttpError(
+          400,
+          `courier_id is required for ${status_update}`,
+        );
       }
 
       if (effectiveBranchId === null) {

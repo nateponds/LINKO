@@ -27,24 +27,10 @@
     min-width: 0;
   }
 
-  .circle-btn {
+  .wholesaler-avatar.supplier-profile-avatar {
     width: 64px;
     height: 64px;
-    border-radius: 50%;
-    border: 3px solid var(--color-accent);
-    background: white;
-    flex-shrink: 0;
-    overflow: hidden;
-    padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .circle-btn img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+    font-size: 1.5rem;
   }
 
   .profile-text {
@@ -86,8 +72,8 @@
 
   /* tab nav - pill toggle like the dashboard's range switcher */
   .supplier-profile-tools {
-    display: flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 20px;
     margin: 22px 0 20px;
   }
@@ -129,8 +115,7 @@
     padding: 0;
   }
 
-  /* Supplier's own promo banner artwork as the hero; the whole banner and
-     the overlaid pill both jump to the Products tab. */
+  /* Promo artwork links to the Products tab in the public view. */
   .shop-banner {
     position: relative;
     display: block;
@@ -139,13 +124,16 @@
     border: none;
     border-radius: 12px;
     overflow: hidden;
-    cursor: pointer;
     background: none;
     box-shadow: 0 2px 8px rgba(23, 33, 61, 0.08);
     transition: box-shadow 0.15s ease;
   }
 
-  .shop-banner:hover {
+  button.shop-banner {
+    cursor: pointer;
+  }
+
+  button.shop-banner:hover {
     box-shadow: 0 8px 24px rgba(23, 33, 61, 0.15);
   }
 
@@ -655,55 +643,8 @@
     color: var(--color-muted);
   }
 
-  .supplier-list-search {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    margin: 16px 0 16px;
-    color: var(--color-muted);
-    font-size: 0.9rem;
-    font-weight: 600;
-  }
-
-  .supplier-list-search input {
-    min-width: 220px;
-    padding: 9px 12px;
-    border: 1px solid rgba(48, 80, 160, 0.2);
-    border-radius: 8px;
-    font: inherit;
-  }
-
-  .supplier-product-search {
-    margin: 0;
-  }
-
   .supplier-profile-pagination {
     margin-top: 20px;
-  }
-
-  @media (max-width: 700px) {
-    &.supplier-profile-page--products {
-      padding-bottom: calc(var(--layout-page-end) + 76px);
-    }
-
-    .supplier-product-search {
-      position: fixed;
-      left: 16px;
-      right: 16px;
-      bottom: calc(64px + env(safe-area-inset-bottom));
-      z-index: 901;
-      display: flex;
-      padding: 10px 12px;
-      border: 1px solid #dbe2ee;
-      border-radius: 10px;
-      background: white;
-      box-shadow: 0 4px 16px rgba(23, 33, 61, 0.18);
-    }
-
-    .supplier-product-search input {
-      min-width: 0;
-      flex: 1;
-    }
   }
 
   @media (max-width: 560px) {
@@ -735,14 +676,6 @@
       grid-template-columns: 1fr;
     }
 
-    .supplier-list-search {
-      display: flex;
-    }
-
-    .supplier-list-search input {
-      min-width: 0;
-      flex: 1;
-    }
   }
 }
 

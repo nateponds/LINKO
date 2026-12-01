@@ -1,7 +1,9 @@
+import Badge from "../../components/ui/Badge";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Settings } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import AppLayout from "../../layouts/AppLayout";
+import Button from "../../components/ui/Button";
 import { useAuth } from "../../auth/AuthProvider";
 import { ACTION_ACCESS } from "../../auth/roleAccess";
 import PaginationControls from "../../components/ui/PaginationControls";
@@ -106,6 +108,11 @@ export default function LogisticsPage() {
     setSearchDraft({ query: list.q, value: list.q });
   }
   const statusFilterDetailsRef = useRef(null);
+  function clearParcelFilters() {
+    resetSearchDraft();
+    list.update({ q: "", filters: { status: "", assignment: "", aging: "", stuck: "", overdue: "", courier_id: "" } });
+  }
+
   const hasOtherParcelFilters = Boolean(list.q || statusFilter !== "All" || assignmentFilter || agingFilter || stuckFilter || courierIdFilter);
   const hasParcelFilters = hasOtherParcelFilters || overdueFilter;
   const selectedCourier = courierResource.items.find((courier) => String(courier.courier_id) === selectedCourierId) ?? null;
@@ -249,7 +256,7 @@ export default function LogisticsPage() {
                       <p className="courier-load-state" role="status">Loading courier loads…</p>
                     ) : courierResource.error ? (
                       <p className="courier-load-state courier-load-error" role="alert">
-                        Could not load couriers. <button type="button" onClick={courierResource.reload}>Retry</button>
+                        Could not load couriers. <Button variant="outline" size="sm" onClick={courierResource.reload}>Try again</Button>
                       </p>
                     ) : courierResource.items.length === 0 ? (
                       <p className="courier-load-state">No active couriers found.</p>
@@ -295,10 +302,10 @@ export default function LogisticsPage() {
             </div>
             {decisionState.error && (
               <p className="logistics-summary-error" role="alert">
-                Could not load logistics metrics. <button type="button" onClick={() => {
+                Could not load logistics metrics. <Button variant="outline" size="sm" onClick={() => {
                   setDecisionState((previous) => ({ ...previous, error: null, loading: true }));
                   setDecisionReload((version) => version + 1);
-                }}>Retry</button>
+                }}>Try again</Button>
               </p>
             )}
           </section>
@@ -363,10 +370,7 @@ export default function LogisticsPage() {
             <button
               className="clear-list-filters"
               type="button"
-              onClick={() => {
-                resetSearchDraft();
-                list.update({ q: "", filters: { status: "", assignment: "", aging: "", stuck: "", overdue: "", courier_id: "" } });
-              }}
+              onClick={clearParcelFilters}
             >
               Clear filters
             </button>
@@ -396,7 +400,7 @@ export default function LogisticsPage() {
             )}
             {courierIdFilter && (
               <span className="parcel-active-filter">
-                Courier: <strong>{activeCourier?.full_name ?? `Courier #${courierIdFilter}`}</strong>
+                Courier: <strong>{activeCourier?.full_name ?? "-"}</strong>
               </span>
             )}
           </div>
@@ -408,17 +412,21 @@ export default function LogisticsPage() {
           ) : resource.error && !parcels?.length ? (
             <LogisticsNotice
               message="Could not load parcels."
+              error={resource.error}
               onRetry={resource.reload}
             />
           ) : (parcels?.length ?? 0) === 0 ? (
             <LogisticsNotice
               message={hasParcelFilters ? "No parcels match these filters." : "No parcels are visible for this account yet."}
+              onRetry={hasParcelFilters ? clearParcelFilters : undefined}
+              retryLabel="Clear filters"
             />
           ) : (
             <>
               {resource.error && (
                 <LogisticsNotice
-                  message="Could not refresh parcels. Showing previous results."
+                  message="Could not load parcels. Showing previous results."
+                  error={resource.error}
                   onRetry={resource.reload}
                 />
               )}
@@ -443,7 +451,7 @@ export default function LogisticsPage() {
                             {
                               key: "parcel",
                               className: "parcel-identity",
-                              content: <>{parcel.parcel_id}<small><span className="sr-only">Estimated delivery </span>{shortDate(parcel.estimated_delivery_date)}</small></>,
+                              content: <>{parcel.parcel_id}<small>Estimated delivery {shortDate(parcel.estimated_delivery_date)}</small></>,
                             },
                             {
                               key: "route",
@@ -453,7 +461,7 @@ export default function LogisticsPage() {
                                 <span><small>To</small> {parcel.receiver.business_name}</span>
                               </>,
                             },
-                            { key: "status", className: "parcel-progress", content: <span className={`status ${statusClass(parcel.current_status)}`}>{parcel.current_status ?? "-"}</span> },
+                            { key: "status", className: "parcel-progress", content: <Badge className={`status ${statusClass(parcel.current_status)}`}>{parcel.current_status ?? "-"}</Badge> },
                             {
                               key: "actions",
                               className: "parcel-actions",

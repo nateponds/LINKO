@@ -37,7 +37,7 @@ export const ROUTE_ACCESS = {
 export const ACTION_ACCESS = {
   assignParcel: ["logistics_coordinator", "platform_admin"],
   logParcelStatus: ["logistics_coordinator", "courier", "platform_admin"],
-  editServiceTier: ["platform_admin"],
+  manageServiceTiers: ["platform_admin"],
 };
 
 export const APP_NAV_ITEMS = [
@@ -114,9 +114,12 @@ export function hasAccess(user, activeRoles = [], roles = []) {
 }
 
 // Where to land after login, register, or an invalidated route on switch.
-// Marketplace roles win when mixed with operational ones.
+// Sellers land in their workspace, and buyers land on the marketplace home.
 export function redirectPathForRoles(activeRoles = [], isAdmin = false) {
-  if (activeRoles.includes("buyer") || activeRoles.includes("wholesaler")) {
+  if (activeRoles.includes("wholesaler")) {
+    return "/dashboard";
+  }
+  if (activeRoles.includes("buyer")) {
     return "/";
   }
   if (activeRoles.includes("logistics_coordinator")) {
@@ -144,11 +147,15 @@ export function hasMarketplaceMembership(memberships = []) {
 // Where a signed-in user lands when there is no explicit redirect target.
 // One precedence for every caller so login, register, and guards cannot drift:
 //   1. platform_admin is a global role and wins -> /admin
-//   2. marketplace membership in ANY business -> / (marketplace home)
-//   3. the active business's operational role -> /logistics, /courier, ...
+//   2. an active wholesaler business -> /dashboard
+//   3. marketplace membership in any business -> / (marketplace home)
+//   4. the active business's operational role -> /logistics, /courier, ...
 export function landingPathForUser(user, memberships = [], activeRoles = []) {
   if (isPlatformAdmin(user)) {
     return "/admin";
+  }
+  if (activeRoles.includes("wholesaler")) {
+    return redirectPathForRoles(activeRoles, false);
   }
   if (hasMarketplaceMembership(memberships)) {
     return "/";

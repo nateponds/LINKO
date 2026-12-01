@@ -37,12 +37,11 @@
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
+    max-width: 100%;
     margin-left: auto;
   }
 
-  /* On narrow desktop windows the toolbar no longer fits beside the title;
-     refuse to shrink so it drops below the title as one clean row instead
-     of wrapping "Add product" under the search. */
+  /* Let the toolbar move below the title before its controls need to wrap. */
   @media (min-width: 641px) {
     .header-toolbar {
       flex: 0 0 auto;
@@ -139,6 +138,21 @@
     display: block;
   }
 
+  @media (max-width: 640px) {
+    .header-toolbar {
+      position: relative;
+    }
+
+    .filter-wrap {
+      position: static;
+    }
+
+    .filter-panel {
+      inset-inline: 0;
+      min-width: 0;
+    }
+  }
+
   .filter-group {
     margin-bottom: 16px;
   }
@@ -216,6 +230,11 @@
     list-style: none;
   }
 
+  .low-stock-list li {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .low-stock-list button {
     display: inline-flex;
     align-items: center;
@@ -229,6 +248,9 @@
     font-size: 0.84rem;
     font-weight: 600;
     cursor: pointer;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
 
   .low-stock-list button span {
@@ -356,69 +378,19 @@
   }
 
   .grid-empty {
-    padding: 32px 4px;
+    padding: 32px 24px;
     color: var(--color-muted);
   }
 
   /* status pills come from shell.css (.status.in-stock etc.) */
 
-  /* modal */
-  .modal-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(23, 33, 61, 0.45);
-    align-items: center;
-    justify-content: center;
-    z-index: 2000;
-  }
-
-  .modal-overlay.open {
-    display: flex;
-  }
-
-  .modal-box {
-    background: #fff;
-    border-radius: 14px;
-    box-shadow: 0 16px 48px rgba(23, 33, 61, 0.2);
-    padding: 28px 30px;
-    width: 100%;
-    max-width: 420px;
-    position: relative;
-    max-height: 90vh;
-    overflow-y: auto;
-  }
-
-  .modal-close {
-    position: absolute;
-    top: 14px;
-    right: 16px;
-    border: none;
-    background: none;
-    cursor: pointer;
-    color: var(--color-muted);
-    padding: 6px;
-    border-radius: 8px;
-    transition: background 0.15s ease;
-  }
-
-  .modal-close:hover {
-    background: #f6f8fc;
-  }
-
-  .modal-box h2 {
-    margin: 0 0 18px 0;
-    font-size: 1.25rem;
-    color: var(--color-primary-dark);
-  }
-
-  .modal-box form {
+  .inventory-product-modal form {
     display: flex;
     flex-direction: column;
     gap: 14px;
   }
 
-  .modal-box form label {
+  .inventory-product-modal form label {
     display: flex;
     flex-direction: column;
     font-size: 0.82rem;
@@ -427,9 +399,9 @@
     gap: 6px;
   }
 
-  .modal-box form input,
-  .modal-box form select,
-  .modal-box form textarea {
+  .inventory-product-modal form input,
+  .inventory-product-modal form select,
+  .inventory-product-modal form textarea {
     font-family: inherit;
     font-size: 0.92rem;
     font-weight: 400;
@@ -440,13 +412,13 @@
     transition: border-color 0.15s ease;
   }
 
-  .modal-box form input:focus,
-  .modal-box form select:focus,
-  .modal-box form textarea:focus {
+  .inventory-product-modal form input:focus,
+  .inventory-product-modal form select:focus,
+  .inventory-product-modal form textarea:focus {
     border-color: var(--color-primary);
   }
 
-  .modal-actions {
+  .inventory-product-modal .modal-actions {
     display: flex;
     justify-content: flex-end;
     gap: 10px;
@@ -501,6 +473,7 @@
     padding: 16px;
     z-index: 1500;
     min-width: 240px;
+    max-width: calc(100vw - 2 * var(--layout-gutter));
   }
 
   .stock-popover.open {
@@ -515,11 +488,19 @@
     z-index: 2100;
   }
 
+  .stock-popover-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
   .stock-popover-title {
     margin: 0 0 12px;
     font-size: 0.92rem;
     font-weight: 700;
     color: var(--color-primary-dark);
+    overflow-wrap: anywhere;
   }
 
   .stock-popover-title span {
@@ -530,9 +511,8 @@
     color: var(--color-muted);
   }
 
-  .stock-popover-error {
-    margin: 8px 0 0;
-    color: #9b2c2c;
+  .stock-field-error {
+    color: var(--color-danger);
     font-size: 0.78rem;
   }
 
@@ -673,13 +653,13 @@
   gap: 12px;
 }
 
-.modal-box form .initial-expiry-toggle {
+.inventory-product-modal form .initial-expiry-toggle {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.modal-box form .initial-expiry-toggle input {
+.inventory-product-modal form .initial-expiry-toggle input {
   width: auto;
 }
 

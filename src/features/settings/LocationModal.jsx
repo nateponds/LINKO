@@ -1,11 +1,12 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useId, useState, useCallback } from "react";
 import { useAuth } from "../../auth/AuthProvider";
 import { apiSend } from "../../lib/api";
+import AlertBanner from "../../components/ui/AlertBanner";
+import Button from "../../components/ui/Button";
 import MapPicker from "../../components/ui/MapPicker";
 import { addressBookCopy } from "./addressCopy";
-import { X, AlertTriangle } from "lucide-react";
-import { lockBodyScroll } from "../../lib/bodyScrollLock";
-import { useDialogFocus } from "../../components/ui/useDialogFocus";
+import Modal from "../../components/ui/Modal";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 
 const TEXT_FIELDS = [
   { key: "label", label: "Label" },
@@ -25,10 +26,12 @@ function toForm(data) {
 }
 
 const formsEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const INITIAL_MAP_STATUS = import.meta.env.VITE_MAPBOX_TOKEN ? "loading" : "no-token";
 
 export default function LocationModal({ open, onClose, onSaved, address = null }) {
   const { activeBusiness, refreshAuth } = useAuth();
   const copy = addressBookCopy(activeBusiness);
+  const modalNoun = copy.modalTitle.toLowerCase();
   const isEdit = Boolean(address?.address_id);
   
   const [form, setForm] = useState(() => toForm(address));
@@ -36,33 +39,21 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
   
-  const [mapStatus, setMapStatus] = useState(import.meta.env.VITE_MAPBOX_TOKEN ? "loading" : "no-token");
+  const [mapStatus, setMapStatus] = useState(INITIAL_MAP_STATUS);
   const [confirmClose, setConfirmClose] = useState(false);
 
-  const modalRef = useRef(null);
-  const closeButtonRef = useRef(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    return lockBodyScroll();
-  }, [open]);
+  const formId = useId();
+  const descriptionId = useId();
 
   const dirty = !formsEqual(form, savedForm);
 
   const requestClose = useCallback(() => {
     if (dirty) {
       setConfirmClose(true);
-    } else {
-      onClose();
+      return false;
     }
+    onClose();
   }, [dirty, onClose]);
-
-  useDialogFocus({
-    open,
-    dialogRef: modalRef,
-    initialFocusRef: closeButtonRef,
-    onEscape: requestClose,
-  });
 
   const update = (key) => (e) => {
     setForm((current) => ({ ...current, [key]: e.target.value }));
@@ -114,147 +105,115 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
   if (!open) return null;
 
   return (
-    <div className="settings-modal-backdrop" onClick={(e) => {
-      if (e.target === e.currentTarget) requestClose();
-    }}>
-      <div 
-        className="settings-modal-dialog" 
-        role="dialog" 
-        aria-modal="true" 
-        aria-labelledby="location-modal-title"
-        aria-describedby="location-modal-description"
-        ref={modalRef}
-        tabIndex="-1"
-      >
-        <div className="settings-modal-header">
-          <div className="settings-modal-title-group">
-            <h2 id="location-modal-title" className="settings-modal-title">
-              {isEdit ? `Edit ${copy.modalTitle}` : `Add ${copy.modalTitle}`}
-            </h2>
-            <p id="location-modal-description" className="settings-modal-subtitle">
-              {copy.modalTitle} for {activeBusiness?.business_name}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="settings-modal-close"
-            ref={closeButtonRef}
-            onClick={requestClose}
-            aria-label="Close dialog"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        {confirmClose ? (
-          <div className="settings-modal-body settings-modal-confirm">
-            <AlertTriangle size={48} color="#f59f00" />
-            <h3>Discard unsaved changes?</h3>
-            <p>You have made changes to your location that haven't been saved.</p>
-            <div className="settings-modal-confirm-actions">
-              <button className="settings-btn settings-btn-outline" onClick={() => setConfirmClose(false)}>
-                Keep editing
-              </button>
-              <button className="settings-btn settings-btn-danger" onClick={() => {
-                setConfirmClose(false);
-                onClose();
-              }}>
-                Discard changes
-              </button>
+    <>
+      <Modal
+        open={open}
+        title={isEdit ? `Edit ${modalNoun}` : `Add ${modalNoun}`}
+        onClose={requestClose}
+        size="lg"
+        className="settings-address-modal"
+        aria-describedby={descriptionId}
+        footer={(
+          <div className="settings-modal-footer">
+            {mapStatus === "ready" && (
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={handleClearPin}
+                disabled={form.latitude === "" && form.longitude === ""}
+              >
+                Clear Pin
+              </Button>
+            )}
+            <div className="settings-modal-footer-end">
+              <Button variant="outline" size="sm" onClick={requestClose}>
+                Cancel
+              </Button>
+              <Button type="submit" form={formId} variant="primary" size="sm" disabled={saving || !dirty}>
+                {saving ? "Saving…" : "Save address"}
+              </Button>
             </div>
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="settings-modal-form logistics-form-card modal-form-override">
-            <div className="settings-modal-layout">
-              <div className="settings-modal-fields">
-                {TEXT_FIELDS.map(({ key, label }) => (
-                  <div key={key} className="settings-field-group">
-                    <label htmlFor={`field-${key}`}>{label}</label>
-                    <input
-                      id={`field-${key}`}
-                      type="text"
-                      placeholder={label}
-                      required
-                      value={form[key]}
-                      onChange={update(key)}
-                    />
-                  </div>
-                ))}
-              </div>
-              
-              <div className="settings-modal-map">
-                <div className="settings-field-group">
-                  <label>Map Pin</label>
-                  <div className="map-picker-container">
-                    <MapPicker
-                      latitude={form.latitude}
-                      longitude={form.longitude}
-                      onChange={({ latitude, longitude }) => {
-                        setForm((current) => ({
-                          ...current,
-                          latitude: String(latitude),
-                          longitude: String(longitude),
-                        }));
-                      }}
-                      onStatusChange={setMapStatus}
-                    />
-                  </div>
-                </div>
-
-                {mapStatus !== "ready" && (
-                  <>
-                    <div className="settings-modal-coords">
-                      <div className="settings-field-group">
-                        <label htmlFor="field-latitude">Latitude</label>
-                        <input id="field-latitude" type="number" step="any" min="-90" max="90" placeholder="Latitude"
-                          value={form.latitude} onChange={update("latitude")} />
-                      </div>
-                      <div className="settings-field-group">
-                        <label htmlFor="field-longitude">Longitude</label>
-                        <input id="field-longitude" type="number" step="any" min="-180" max="180" placeholder="Longitude"
-                          value={form.longitude} onChange={update("longitude")} />
-                      </div>
-                    </div>
-                    <p className="settings-modal-hint">
-                      Pick on the map or enter coordinates directly - both or
-                      neither. Clearing both unpins the business and re-enables the
-                      reminder.
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {saveError && <div className="settings-modal-alert error" role="alert">{saveError}</div>}
-            
-            <div className="settings-modal-footer">
-              <div className="settings-modal-footer-start">
-                {mapStatus === "ready" && (
-                  <button
-                    type="button"
-                    onClick={handleClearPin}
-                    className="settings-btn settings-btn-danger"
-                    disabled={
-                      (form.latitude === "" && form.longitude === "") ||
-                      (form.latitude === savedForm.latitude && form.longitude === savedForm.longitude)
-                    }
-                  >
-                    Clear Pin
-                  </button>
-                )}
-              </div>
-              <div className="settings-modal-footer-end">
-                <button type="button" className="settings-btn settings-btn-outline" onClick={requestClose}>
-                  Cancel
-                </button>
-                <button type="submit" className="settings-btn settings-btn-primary" disabled={saving || !dirty}>
-                  {saving ? "Saving…" : "Save address"}
-                </button>
-              </div>
-            </div>
-          </form>
         )}
-      </div>
-    </div>
+      >
+        <p id={descriptionId} className="settings-modal-subtitle">
+          {copy.modalTitle} for {activeBusiness?.business_name}
+        </p>
+        <form id={formId} onSubmit={handleSubmit}>
+          <div className="settings-modal-layout">
+            <div className="settings-modal-fields">
+              {TEXT_FIELDS.map(({ key, label }) => (
+                <div key={key} className="settings-field-group">
+                  <label htmlFor={`field-${key}`}>{label}</label>
+                  <input
+                    id={`field-${key}`}
+                    type="text"
+                    placeholder={label}
+                    required
+                    value={form[key]}
+                    onChange={update(key)}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="settings-modal-map">
+              <div className="settings-field-group">
+                <label>Map Pin</label>
+                <div className="map-picker-container">
+                  <MapPicker
+                    latitude={form.latitude}
+                    longitude={form.longitude}
+                    onChange={({ latitude, longitude }) => {
+                      setForm((current) => ({
+                        ...current,
+                        latitude: String(latitude),
+                        longitude: String(longitude),
+                      }));
+                    }}
+                    onStatusChange={setMapStatus}
+                  />
+                </div>
+              </div>
+
+              {(mapStatus === "failed" || mapStatus === "no-token") && (
+                <>
+                  <div className="settings-modal-coords">
+                    <div className="settings-field-group">
+                      <label htmlFor="field-latitude">Latitude</label>
+                      <input id="field-latitude" type="number" step="any" min="-90" max="90" placeholder="Latitude"
+                        value={form.latitude} onChange={update("latitude")} />
+                    </div>
+                    <div className="settings-field-group">
+                      <label htmlFor="field-longitude">Longitude</label>
+                      <input id="field-longitude" type="number" step="any" min="-180" max="180" placeholder="Longitude"
+                        value={form.longitude} onChange={update("longitude")} />
+                    </div>
+                  </div>
+                  <p className="settings-modal-hint">
+                    Enter both coordinates or leave both blank. Clearing both
+                    unpins the business.
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+
+          {saveError && <AlertBanner variant="error" className="settings-modal-notice">{saveError}</AlertBanner>}
+        </form>
+      </Modal>
+      <ConfirmDialog
+        open={confirmClose}
+        title="Discard unsaved changes?"
+        message="You have made changes to your location that haven't been saved."
+        cancelLabel="Keep editing"
+        confirmLabel="Discard changes"
+        onCancel={() => setConfirmClose(false)}
+        onConfirm={() => {
+          setConfirmClose(false);
+          onClose();
+        }}
+      />
+    </>
   );
 }

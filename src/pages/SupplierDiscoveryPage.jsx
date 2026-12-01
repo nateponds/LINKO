@@ -1,93 +1,82 @@
+import AlertBanner from "../components/ui/AlertBanner";
+import Button from "../components/ui/Button";
 import "./SupplierDiscoveryPage.css";
 import { useEffect, useState } from "react";
-import { ArrowRight, BadgeCheck } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
 import MarketplaceResults from "../features/search/MarketplaceResults";
 import MarketplaceSearch from "../features/search/MarketplaceSearch.jsx";
 import SupplierGrid from "../features/suppliers/SupplierGrid";
+import WholesalerCard from "../features/suppliers/WholesalerCard";
 import MarketplaceProductCard from "../features/products/MarketplaceProductCard";
+import MarketplaceProductDetails from "../features/products/MarketplaceProductDetails";
 import { apiGet } from "../lib/api";
 import { imageForCategory } from "../lib/categoryImages";
 import { normalizePage } from "../features/suppliers/marketplacePagination";
 import { CardGridSkeleton, WholesalerRowSkeleton } from "../components/ui/pageSkeletons";
 
-const AVATAR_PALETTE = [
-  "var(--color-primary)",
-  "var(--color-accent-dark)",
-  "var(--color-sunset)",
-  "var(--color-plum)",
-];
-
-function WholesalerCard({ supplier, index }) {
-  const initial = supplier.business_name?.charAt(0).toUpperCase() ?? "?";
-  const accent = AVATAR_PALETTE[index % AVATAR_PALETTE.length];
-
-  return (
-    <Link to={`/suppliers/${supplier.business_id}`} className="home-wholesaler-card">
-      <span
-        className="home-wholesaler-avatar"
-        style={{
-          background: `color-mix(in srgb, ${accent} 14%, white)`,
-          color: accent,
-        }}
-      >
-        {initial}
-      </span>
-      <span className="home-wholesaler-info">
-        <span className="home-wholesaler-name">
-          <span className="home-wholesaler-name-text">{supplier.business_name}</span>
-          {supplier.is_verified && <BadgeCheck size={15} className="verified-badge" />}
-        </span>
-        <span className="home-wholesaler-meta">
-          {supplier.product_count} product{supplier.product_count === 1 ? "" : "s"}
-        </span>
-      </span>
-      <ArrowRight size={16} className="home-wholesaler-arrow" />
-    </Link>
-  );
-}
-
 function SupplierDiscoveryPage() {
   const [searchParams] = useSearchParams();
+  const { hash, state } = useLocation();
+  const navigate = useNavigate();
+  const detailId = searchParams.get("product_id");
   const query = (searchParams.get("q") ?? "").trim();
   const isFiltered = query || searchParams.get("category");
 
-  const [products, setProducts] = useState([]);
-  const [suppliers, setSuppliers] = useState([]);
-  const [promoLoaded, setPromoLoaded] = useState(false);
+  const [promoAttempt, setPromoAttempt] = useState(0);
+  const [promo, setPromo] = useState(null);
+  const currentPromo = promo?.attempt === promoAttempt ? promo : null;
+  const promoError = currentPromo?.error;
+  const promoLoaded = Boolean(currentPromo);
 
   useEffect(() => {
     if (isFiltered) return undefined;
 
-    let cancelled = false;
-    async function load() {
-      try {
-        const [productList, supplierList] = await Promise.all([
-          apiGet("/api/products?limit=10"),
-          apiGet("/api/suppliers?limit=10"),
-        ]);
-        if (cancelled) return;
-        setProducts(normalizePage(productList).items);
-        setSuppliers(normalizePage(supplierList).items);
-      } catch {
-        // Home promo content is a nice-to-have; the supplier grid below
-        // still works if this fails, so fail silently here.
-      } finally {
-        if (!cancelled) setPromoLoaded(true);
+    const controller = new AbortController();
+    const { signal } = controller;
+    Promise.all([
+      apiGet("/api/products?limit=10", { signal }),
+      apiGet("/api/suppliers?limit=10", { signal }),
+    ]).then(([productList, supplierList]) => {
+      if (signal.aborted) return;
+      setPromo({
+        attempt: promoAttempt,
+        products: normalizePage(productList).items,
+        suppliers: normalizePage(supplierList).items,
+      });
+    }).catch((error) => {
+      if (!signal.aborted && error.name !== "AbortError") {
+        setPromo({ attempt: promoAttempt, error: true });
       }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [isFiltered]);
+    });
+    return () => controller.abort();
+  }, [isFiltered, promoAttempt]);
 
+  const products = currentPromo?.products ?? [];
+  const suppliers = currentPromo?.suppliers ?? [];
   const featuredProducts = products.slice(0, 5);
   const moreProducts = products.slice(5, 10);
   const topWholesalers = [...suppliers]
     .sort((a, b) => (b.is_verified ? 1 : 0) - (a.is_verified ? 1 : 0))
     .slice(0, 4);
+
+  function openProduct(product) {
+    const id = String(product.product_id);
+    const next = new URLSearchParams(searchParams);
+    next.set("product_id", id);
+    navigate({ search: `?${next}`, hash }, { state: { marketplaceDetailId: id } });
+  }
+
+  function closeProduct() {
+    if (state?.marketplaceDetailId === detailId) {
+      navigate(-1);
+      return;
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("product_id");
+    navigate({ search: next.toString(), hash }, { replace: true });
+  }
 
   return (
     <AppLayout showSubNav showSearch showCategories SearchComponent={MarketplaceSearch}>
@@ -98,10 +87,12 @@ function SupplierDiscoveryPage() {
               <div className="market-intro__copy">
                 <h1>Your next restock<br />starts here.</h1>
                 <p>Find wholesale essentials and the people who supply them.</p>
-                <a href="#browse-wholesalers" className="market-intro__link">Explore wholesalers <ArrowRight size={17} /></a>
+                <a href="#browse-wholesalers" className="market-intro__link">Browse wholesalers <ArrowRight size={17} /></a>
               </div>
               <img src={imageForCategory("Produce", 800)} alt="Fresh produce available from wholesale suppliers" className="market-intro__image" />
             </section>
+
+            {promoError && <AlertBanner variant="error" action={<Button variant="outline" size="sm" onClick={() => setPromoAttempt((previous) => previous + 1)}>Try again</Button>}>Could not load featured products.</AlertBanner>}
 
             {!promoLoaded ? (
               <section className="home-section">
@@ -118,7 +109,7 @@ function SupplierDiscoveryPage() {
                 </div>
                 <div className="home-product-grid">
                   {featuredProducts.map((product) => (
-                    <MarketplaceProductCard product={product} withCart key={product.product_id} />
+                    <MarketplaceProductCard product={product} onOpen={openProduct} withCart key={product.product_id} />
                   ))}
                 </div>
               </section>
@@ -137,8 +128,8 @@ function SupplierDiscoveryPage() {
                   <h2>Wholesalers to know</h2>
                 </div>
                 <div className="home-wholesaler-row">
-                  {topWholesalers.map((supplier, index) => (
-                    <WholesalerCard supplier={supplier} index={index} key={supplier.business_id} />
+                  {topWholesalers.map((supplier) => (
+                    <WholesalerCard supplier={supplier} key={supplier.business_id} />
                   ))}
                 </div>
               </section>
@@ -158,7 +149,7 @@ function SupplierDiscoveryPage() {
                 </div>
                 <div className="home-product-grid">
                   {moreProducts.map((product) => (
-                    <MarketplaceProductCard product={product} withCart key={product.product_id} />
+                    <MarketplaceProductCard product={product} onOpen={openProduct} withCart key={product.product_id} />
                   ))}
                 </div>
               </section>
@@ -169,7 +160,14 @@ function SupplierDiscoveryPage() {
             </div>
           </>
         )}
-        {query ? <MarketplaceResults ProductCardComponent={MarketplaceProductCard} /> : <SupplierGrid />}
+        {query ? (
+          <MarketplaceResults
+            ProductCardComponent={MarketplaceProductCard}
+            SupplierCardComponent={WholesalerCard}
+            onOpenProduct={openProduct}
+          />
+        ) : <SupplierGrid />}
+        {detailId && <MarketplaceProductDetails key={detailId} productId={detailId} onClose={closeProduct} />}
       </div>
     </AppLayout>
   );

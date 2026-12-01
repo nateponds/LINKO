@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { defaultPathForSession, landingPathForUser } from "../auth/roleAccess";
 import AuthVisualPanel from "../components/ui/AuthVisualPanel";
+import AlertBanner from "../components/ui/AlertBanner";
 import "./LoginPage.css";
 
 export default function LoginPage() {
@@ -20,12 +21,7 @@ export default function LoginPage() {
   );
 
   if (user) {
-    // One landing rule for the whole app (roleAccess.landingPathForUser):
-    // platform admin wins, then marketplace membership in any business, then
-    // the active business's operational role. A real redirectTo (a shared
-    // order link, a protected route visited while signed out) is always
-    // honored; stale ones are prevented at logout instead - AuthProvider
-    // lands on a clean /login when the session ends.
+    // Preserve protected deep links. AuthProvider clears the redirect on logout.
     const defaultPath = landingPathForUser(user, memberships, activeRoles);
     return <Navigate to={redirectTo || defaultPath} replace />;
   }
@@ -101,15 +97,15 @@ export default function LoginPage() {
                 </button>
               </label>
 
-              {submitError && <p className="auth-error" role="alert">{submitError}</p>}
+              {submitError && <AlertBanner variant="error">{submitError}</AlertBanner>}
 
               <button type="submit" className="auth-submit" disabled={submitting}>
-                {submitting ? "Signing in..." : "Sign in"}
+                {submitting ? "Logging in..." : "Log in"}
               </button>
             </form>
 
             <p className="auth-alt">
-              New to LINKO? <Link to="/register">Create an account</Link>
+              New to LINKO? <Link to="/register">Create account</Link>
             </p>
           </div>
         </div>

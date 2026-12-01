@@ -1,7 +1,10 @@
+import AlertBanner from "../components/ui/AlertBanner";
+import Badge from "../components/ui/Badge";
 import ExpandableTableRow from "../components/ui/ExpandableTableRow";
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
+import Button from "../components/ui/Button";
 import DecisionStrip from "../components/DecisionStrip";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import PaginationControls from "../components/ui/PaginationControls";
@@ -13,6 +16,23 @@ import { apiGet, apiSend } from "../lib/api";
 import { shortDate } from "../lib/format";
 import { formatRoleLabel } from "../auth/roleAccess";
 import { buildAdminListPath } from "./adminPagination";
+// Explicit .jsx keeps this import from resolving to adminAnalytics.js
+// (the pure module) on case-insensitive filesystems.
+import AdminAnalytics from "../features/admin/AdminAnalytics.jsx";
+import {
+  BUSINESS_FILTER_KEYS,
+  BUSINESS_TYPE_OPTIONS,
+  businessFilterChips,
+  canToggleBusinessVerification,
+  readBusinessFilters,
+} from "../features/admin/adminAnalytics";
+import { userRoleSummary } from "../features/admin/userRoleSummary";
+import {
+  courierProfileErrorsFromApi,
+  missingCourierProfile,
+} from "../features/admin/courierProfile";
+import CourierProfileSetup from "../features/admin/CourierProfileSetup.jsx";
+import { useAuth } from "../auth/AuthProvider";
 import { TableSkeleton } from "../components/ui/pageSkeletons";
 import "./AdminDashboardPage.css";
 
@@ -59,11 +79,26 @@ function memberSummary(members) {
   return members.map((member) => `${member.full_name ?? member.email ?? "Member"} (${formatRoleLabel(member.role)})`).join(", ");
 }
 
-function EmptyList({ query, label, onClear }) {
+function EmptyList({ query, hasFilters, label, onClear, onClearFilters }) {
+  if (query) {
+    return (
+      <div className="page-empty">
+        <p>No {label} match your search.</p>
+        <Button variant="outline" size="sm" onClick={onClear}>Clear search</Button>
+      </div>
+    );
+  }
+  if (hasFilters) {
+    return (
+      <div className="page-empty">
+        <p>No {label} match the selected filters.</p>
+        <Button variant="outline" size="sm" onClick={onClearFilters}>Clear filters</Button>
+      </div>
+    );
+  }
   return (
     <div className="page-empty">
-      <p>{query ? `No ${label} match your search.` : `No ${label} yet.`}</p>
-      {query ? <button type="button" className="admin-action-btn" onClick={onClear}>Clear search</button> : null}
+      <p>No {label} yet.</p>
     </div>
   );
 }
@@ -112,10 +147,25 @@ export default function AdminDashboardPage() {
   const navigate = useNavigate();
   const usersList = useListUrlState({ prefix: "users" });
   const businessesList = useListUrlState({ prefix: "businesses" });
+  const location = useLocation();
+  // Analytics drilldown deep links land here as unprefixed filter params.
+  const businessFilters = useMemo(() => readBusinessFilters(location.search), [location.search]);
+  const businessChips = businessFilterChips(businessFilters);
+  // Users Active/Inactive filter (issue #85). useListUrlState doesn't surface
+  // filters, so read the unprefixed is_active param explicitly; unknown values
+  // mean no filter. buildAdminListPath carries it to the API, setFilters writes
+  // it back to the URL, and updateListUrlState resets the page on change.
+  const usersActiveFilter = useMemo(() => {
+    const value = new URLSearchParams(location.search).get("is_active");
+    return value === "true" || value === "false" ? value : undefined;
+  }, [location.search]);
   const usersSearch = useDebouncedListSearch(usersList);
   const businessesSearch = useDebouncedListSearch(businessesList);
-  const usersResource = usePaginatedResource(buildAdminListPath("/api/admin/users", usersList));
-  const businessesResource = usePaginatedResource(buildAdminListPath("/api/admin/businesses", businessesList));
+  const usersResource = usePaginatedResource(buildAdminListPath("/api/admin/users", {
+    ...usersList,
+    filters: { is_active: usersActiveFilter },
+  }));
+  const businessesResource = usePaginatedResource(buildAdminListPath("/api/admin/businesses", { ...businessesList, filters: businessFilters }));
   const [businessOptions, setBusinessOptions] = useState([]);
   const [branches, setBranches] = useState([]);
   const [optionsError, setOptionsError] = useState(null);
@@ -125,11 +175,17 @@ export default function AdminDashboardPage() {
   const [formError, setFormError] = useState(null);
   const [creating, setCreating] = useState(false);
   const [lookupId, setLookupId] = useState("");
+  const [lookupError, setLookupError] = useState("");
   const [confirm, setConfirm] = useState(null);
-  const [operations, setOperations] = useState(null);
-  const [operationsError, setOperationsError] = useState(null);
+  const { user } = useAuth();
+  // Missing-courier-profile remediation (issue #86): scoped per target row so
+  // two expanded setup forms never show each other's field errors.
+  const [profileSaving, setProfileSaving] = useState(null);
+  const [profileTarget, setProfileTarget] = useState(null);
+  const [profileErrors, setProfileErrors] = useState({});
+  const [profileNotice, setProfileNotice] = useState("");
   const [outcomePeriod, setOutcomePeriod] = useState("all");
-  const [outcomeState, setOutcomeState] = useState({ data: null, error: null, key: "all" });
+  const [outcomeState, setOutcomeState] = useState({ data: null, error: null, key: null });
   const [stuck, setStuck] = useState({ count: null, error: null, loading: true });
   // A period change starts a new request; the previous period's data is held
   // back (loading) until its own response arrives, so numbers never mix.
@@ -145,19 +201,6 @@ export default function AdminDashboardPage() {
   useClampListPage(usersList, usersResource.pagination);
   useClampListPage(businessesList, businessesResource.pagination);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    apiGet("/api/admin/operations", { signal: controller.signal })
-      .then((data) => {
-        setOperations(data);
-        setOperationsError(null);
-      })
-      .catch((error) => {
-        if (error?.name !== "AbortError") setOperationsError(error.message);
-      });
-    return () => controller.abort();
-  }, []);
-
   // Period-scoped outcomes (return rate / Delivery Failed) for AC-1. The
   // period is recomputed per request so "Today" stays live.
   useEffect(() => {
@@ -166,10 +209,12 @@ export default function AdminDashboardPage() {
     const params = new URLSearchParams(outcomePeriodRange(outcomePeriod));
     const qs = params.toString();
     apiGet(`/api/admin/parcel-outcomes${qs ? `?${qs}` : ""}`, { signal: controller.signal })
-      .then((data) => setOutcomeState({ data, error: null, key }))
+      .then((data) => {
+        if (!controller.signal.aborted) setOutcomeState({ data, error: null, key });
+      })
       .catch((error) => {
-        if (error?.name !== "AbortError") {
-          setOutcomeState((previous) => ({ data: previous.data, error, key }));
+        if (!controller.signal.aborted && error?.name !== "AbortError") {
+          setOutcomeState({ data: null, error, key });
         }
       });
     return () => controller.abort();
@@ -205,7 +250,12 @@ export default function AdminDashboardPage() {
   function submitLookup(event) {
     event.preventDefault();
     const parcelId = lookupId.trim().toUpperCase();
-    if (parcelId) navigate(`/logistics/${encodeURIComponent(parcelId)}`);
+    if (!parcelId) {
+      setLookupError("Enter a parcel ID.");
+      return;
+    }
+    setLookupError("");
+    navigate(`/logistics/${encodeURIComponent(parcelId)}`);
   }
 
   function requestToggleUserActive(entry) {
@@ -239,6 +289,36 @@ export default function AdminDashboardPage() {
     } catch (error) { setMutationError({ section: "users", message: error.message }); } finally { setMutatingId(null); }
   }
 
+  // The saved notice mirrors the tier-save pattern: a brief status banner that
+  // dismisses itself so it never reads as a persistent state change.
+  useEffect(() => {
+    if (!profileNotice) return undefined;
+    const timer = window.setTimeout(() => setProfileNotice(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [profileNotice]);
+
+  async function saveCourierProfile(userId, payload) {
+    setProfileSaving(userId);
+    setProfileTarget(userId);
+    setProfileErrors({});
+    setMutationError(null);
+    try {
+      await apiSend(`/api/admin/users/${userId}/courier-profile`, { method: "POST", body: payload });
+      setProfileTarget(null);
+      setProfileErrors({});
+      setProfileNotice("Courier profile saved. The courier now appears in Logistics Management.");
+      usersResource.reload();
+    } catch (error) {
+      const fieldErrors = courierProfileErrorsFromApi(error.message);
+      setProfileErrors(fieldErrors);
+      if (Object.keys(fieldErrors).length === 0) {
+        setMutationError({ section: "users", message: error.message });
+      }
+    } finally {
+      setProfileSaving(null);
+    }
+  }
+
   async function toggleBusinessVerified(businessId, nextVerified) {
     setMutatingId(`business-${businessId}`);
     setMutationError(null);
@@ -246,6 +326,14 @@ export default function AdminDashboardPage() {
       await apiSend(`/api/admin/businesses/${businessId}`, { method: "PATCH", body: { is_verified: nextVerified } });
       businessesResource.reload();
     } catch (error) { setMutationError({ section: "businesses", message: error.message }); } finally { setMutatingId(null); }
+  }
+
+  function clearBusinessFilter(filterKeys) {
+    businessesList.setFilters(Object.fromEntries(filterKeys.map((key) => [key, ""])));
+  }
+
+  function clearBusinessFilters() {
+    clearBusinessFilter(BUSINESS_FILTER_KEYS);
   }
 
   function updateForm(field, value) { setForm((current) => ({ ...current, [field]: value })); }
@@ -270,25 +358,20 @@ export default function AdminDashboardPage() {
   const usersPagination = usersResource.pagination ?? { page: usersList.page, limit: usersList.limit, total_items: 0, total_pages: 0 };
   const businessesPagination = businessesResource.pagination ?? { page: businessesList.page, limit: businessesList.limit, total_items: 0, total_pages: 0 };
 
+  let returnRateLabel = "Return rate (%)";
+  if (outcomes.loading) {
+    returnRateLabel += " — loading";
+  } else if (outcomes.data?.total === 0) {
+    returnRateLabel += " — no parcels booked in this period";
+  } else if (outcomes.data?.total > 0) {
+    returnRateLabel += ` — ${outcomes.data.returned} of ${outcomes.data.total} parcels returned`;
+  }
+
   return (
     <AppLayout>
       <div className="admin-page">
         <div className="page-head"><h1>Admin</h1></div>
-        <DecisionStrip
-          label="Operations that need an admin decision"
-          loading={!operations && !operationsError}
-          error={operationsError}
-          items={[
-            // Order and stock tiles are counts only: admins cannot open orders or inventory.
-            { key: "pending",value: operations?.openOrders?.pending, label: "Pending orders", hint: "Accept, reject, or follow up", empty: "No pending orders" },
-            { key: "accepted",value: operations?.openOrders?.accepted, label: "Accepted orders", hint: "Confirm they move into preparation", empty: "No accepted orders" },
-            { key: "preparing",value: operations?.openOrders?.preparing, label: "Preparing orders", hint: "Watch for stalls before shipment", empty: "No orders being prepared" },
-            { key: "shipped",value: operations?.openOrders?.shipped, label: "Shipped orders", hint: "Track parcels still in transit", empty: "No shipped orders in transit" },
-            { key: "parcels", value: operations?.unassignedOrBranchlessParcels, label: "Unassigned or branchless parcels", empty: "No parcels waiting for assignment" },
-            { key: "stock",value: operations?.lowStockProducts, label: "Low-stock products", hint: "Restock before buyers hit an empty shelf", empty: "No products are low on stock" },
-            { key: "couriers", to: "/logistics/management", value: operations?.activeCouriers, label: "Active couriers", hint: "Check who can take the next delivery", empty: "No active couriers" },
-          ]}
-        />
+        <AdminAnalytics />
         <section className="admin-section">
           <div className="admin-section-head admin-outcomes-head">
             <h2>Parcel outcomes</h2>
@@ -304,7 +387,8 @@ export default function AdminDashboardPage() {
           <DecisionStrip
             label="Parcel outcomes"
             loading={outcomes.loading || stuck.loading}
-            error={outcomes.error?.message ?? stuck.error?.message ?? null}
+            error={outcomes.error ?? stuck.error}
+            errorLabel="Could not load parcel outcomes."
             items={[
               {
                 key: "returnRate",
@@ -312,9 +396,7 @@ export default function AdminDashboardPage() {
                 value: outcomes.data && outcomes.data.total > 0
                   ? Math.round((outcomes.data.returned / outcomes.data.total) * 100)
                   : 0,
-                label: outcomes.data && outcomes.data.total > 0
-                  ? `Return rate (%) — ${outcomes.data.returned} of ${outcomes.data.total} parcels returned`
-                  : "Return rate (%) — no parcels booked in this period",
+                label: returnRateLabel,
               },
               {
                 key: "deliveryFailed",
@@ -335,28 +417,66 @@ export default function AdminDashboardPage() {
         <section className="admin-section">
           <div className="admin-section-head"><h2>Customer Service Tools</h2></div>
           <div className="cs-tools-grid">
-            <div className="admin-create-form"><h3 className="cs-tool-title">Find a parcel</h3><form onSubmit={submitLookup}><div className="admin-form-grid"><label><span>Parcel ID</span><input type="text" value={lookupId} onChange={(event) => setLookupId(event.target.value)} placeholder="LKO-00000001" required /></label></div><div className="admin-form-actions"><button type="submit" className="admin-primary-btn">Open parcel</button></div></form></div>
-            <div className="admin-create-form"><h3 className="cs-tool-title">Reassign courier</h3><p className="cs-tool-text">Open a parcel to update its courier assignment.</p><div className="cs-tool-links"><Link to="/logistics">Parcel list</Link><Link to="/logistics/management">Logistics management</Link></div></div>
+            <form className="admin-create-form" onSubmit={submitLookup} noValidate>
+              <h3 className="cs-tool-title">Find a parcel</h3>
+              <div className="admin-form-grid">
+                <label>
+                  <span>Parcel ID</span>
+                  <input type="text" value={lookupId} onChange={(event) => { setLookupId(event.target.value); setLookupError(""); }} placeholder="LKO-00000001" required />
+                </label>
+              </div>
+              <div className="admin-form-actions">
+                {lookupError && <AlertBanner variant="error">{lookupError}</AlertBanner>}
+                <Button type="submit" variant="primary">Open parcel</Button>
+              </div>
+            </form>
+            <div className="cs-tool-card">
+              <h3 className="cs-tool-title">Parcel and logistics shortcuts</h3>
+              <p className="cs-tool-text">Open a parcel to update its courier assignment.</p>
+              <div className="cs-tool-links">
+                <Link to="/logistics">Parcel list</Link>
+                <Link to="/logistics/management">Logistics management</Link>
+              </div>
+            </div>
           </div>
         </section>
         <section className="admin-section">
           <div className="admin-section-head"><h2>Users</h2></div>
-          <SearchField value={usersSearch.value} onChange={usersSearch.setValue} onSubmit={usersSearch.submit} onClear={usersSearch.clear} label="Search users" placeholder="Name, email, business, or role" />
+          {mutationError?.section === "users" && <AlertBanner variant="error">{mutationError.message}</AlertBanner>}
+          {usersResource.error && <AlertBanner variant="error">Could not load users.</AlertBanner>}
+          {profileNotice && <AlertBanner variant="success" role="status">{profileNotice}</AlertBanner>}
+          <div className="admin-list-toolbar">
+            <SearchField value={usersSearch.value} onChange={usersSearch.setValue} onSubmit={usersSearch.submit} onClear={usersSearch.clear} label="Search users" placeholder="Name, email, business, or role" />
+            <label className="admin-filter-select">
+              <span>Status</span>
+              <select value={usersActiveFilter ?? ""} onChange={(event) => usersList.setFilters({ is_active: event.target.value })}>
+                <option value="">All statuses</option>
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </select>
+            </label>
+          </div>
           <details className="admin-create-user">
             <summary>Create user</summary>
             <form className="admin-create-form" onSubmit={submitCreate}><div className="admin-form-grid">
             <label><span>Full name</span><input type="text" value={form.full_name} onChange={(event) => updateForm("full_name", event.target.value)} placeholder="Jane Dela Cruz" /></label><label><span>Email</span><input type="email" value={form.email} onChange={(event) => updateForm("email", event.target.value)} placeholder="user@linko.test" /></label><label><span>Password</span><input type="password" value={form.password} onChange={(event) => updateForm("password", event.target.value)} placeholder="Temporary password" /></label><label><span>Role</span><select value={form.kind} onChange={(event) => updateForm("kind", event.target.value)}>{USER_KINDS.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}</select></label>
             {form.kind === "logistics_coordinator" ? <label><span>Business</span><select value={form.business_id} onChange={(event) => updateForm("business_id", event.target.value)}><option value="">Select a business…</option>{businessOptions.map((business) => <option key={business.business_id} value={business.business_id}>{business.business_name}</option>)}</select></label> : null}
             {form.kind === "courier" ? <><label><span>Phone</span><input type="text" value={form.phone_number} onChange={(event) => updateForm("phone_number", event.target.value)} placeholder="+639170000000" /></label><label><span>Vehicle</span><input type="text" value={form.vehicle_type} onChange={(event) => updateForm("vehicle_type", event.target.value)} placeholder="Motorcycle" /></label><label><span>Branch</span><select value={form.assigned_branch_id} onChange={(event) => updateForm("assigned_branch_id", event.target.value)}><option value="">No branch</option>{branches.map((branch) => <option key={branch.branch_id} value={branch.branch_id}>{branch.branch_name}</option>)}</select></label></> : null}
-            </div><div className="admin-form-actions">{formError ? <span className="admin-form-error" role="alert">{formError}</span> : null}<button type="submit" className="admin-primary-btn" disabled={creating}>{creating ? "Creating…" : "Create user"}</button></div></form>
+            </div><div className="admin-form-actions">{formError && <AlertBanner variant="error">{formError}</AlertBanner>}<Button type="submit" variant="primary" disabled={creating}>{creating ? "Creating…" : "Create user"}</Button></div></form>
           </details>
-          {mutationError?.section === "users" && <p className="admin-form-error" role="alert">{mutationError.message}</p>}
-          {usersResource.error ? <div className="page-empty admin-error">Could not load users: {usersResource.error.message}</div> : null}
           <div className="table-card" aria-busy={usersResource.loading}>
             {!usersResource.data && usersResource.loading && visibleUsers.length === 0 ? (
               <TableSkeleton columns={4} rows={6} label="Loading users" />
             ) : visibleUsers.length === 0 ? (
-              <EmptyList query={usersList.q} label="users" onClear={usersSearch.clear} />
+              !usersResource.error && (
+                <EmptyList
+                  query={usersList.q}
+                  hasFilters={Boolean(usersActiveFilter)}
+                  label="users"
+                  onClear={usersSearch.clear}
+                  onClearFilters={() => usersList.setFilters({ is_active: "" })}
+                />
+              )
             ) : (
               <table className="data-table admin-compact-table">
                 <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col" className="table-status">Status</th><th scope="col">Actions</th></tr></thead>
@@ -368,15 +488,24 @@ export default function AdminDashboardPage() {
                       label={entry.full_name ?? entry.email}
                       cells={[
                         { key: "user", content: <>{entry.full_name ?? entry.email}<small>{entry.email}</small></> },
-                        { key: "role", content: entry.global_role ? formatRoleLabel(entry.global_role) : "-" },
-                        { key: "status", content: <span className={`status ${entry.is_active ? "notified" : "cancelled"}`}>{entry.is_active ? "Active" : "Inactive"}</span> },
-                        { key: "actions", content: <button type="button" className="admin-action-btn" disabled={busy} onClick={() => requestToggleUserActive(entry)}>{busy ? "Updating…" : entry.is_active ? "Deactivate" : "Reactivate"}</button> },
+                        { key: "role", content: userRoleSummary(entry) },
+                        { key: "status", content: <><Badge className={`status ${entry.is_active ? "notified" : "cancelled"}`}>{entry.is_active ? "Active" : "Inactive"}</Badge>{missingCourierProfile(entry) ? <Badge variant="warning">Missing courier profile</Badge> : null}</> },
+                        { key: "actions", content: entry.user_id === user?.user_id ? <Button variant="outline" size="sm" disabled title="You cannot deactivate your own account.">Current account</Button> : <Button variant="outline" size="sm" disabled={busy} onClick={() => requestToggleUserActive(entry)}>{busy ? "Updating…" : entry.is_active ? "Deactivate" : "Reactivate"}</Button> },
                       ]}
                     >
                       <dl>
                         <div><dt>Memberships</dt><dd>{membershipSummary(entry.memberships)}</dd></div>
                         <div><dt>Created</dt><dd>{shortDate(entry.created_at)}</dd></div>
                       </dl>
+                      {missingCourierProfile(entry) ? (
+                        <CourierProfileSetup
+                          profile={entry.courier_profile}
+                          branches={branches}
+                          saving={profileSaving === entry.user_id}
+                          errors={profileTarget === entry.user_id ? profileErrors : {}}
+                          onSave={(payload) => { void saveCourierProfile(entry.user_id, payload); }}
+                        />
+                      ) : null}
                     </ExpandableTableRow>
                   );
                 })}</tbody>
@@ -387,14 +516,53 @@ export default function AdminDashboardPage() {
         </section>
         <section className="admin-section">
           <div className="admin-section-head"><h2>Businesses</h2></div>
-          {mutationError?.section === "businesses" && <p className="admin-form-error" role="alert">{mutationError.message}</p>}
-          <SearchField value={businessesSearch.value} onChange={businessesSearch.setValue} onSubmit={businessesSearch.submit} onClear={businessesSearch.clear} label="Search businesses" placeholder="Name, type, or member" />
-          {businessesResource.error ? <div className="page-empty admin-error">Could not load businesses: {businessesResource.error.message}</div> : null}
+          {mutationError?.section === "businesses" && <AlertBanner variant="error">{mutationError.message}</AlertBanner>}
+          {businessesResource.error && <AlertBanner variant="error">Could not load businesses.</AlertBanner>}
+          <div className="admin-list-toolbar">
+            <SearchField value={businessesSearch.value} onChange={businessesSearch.setValue} onSubmit={businessesSearch.submit} onClear={businessesSearch.clear} label="Search businesses" placeholder="Name, type, or member" />
+            <label className="admin-filter-select">
+              <span>Type</span>
+              <select value={businessFilters.type ?? ""} onChange={(event) => businessesList.setFilters({ type: event.target.value })}>
+                <option value="">All types</option>
+                {BUSINESS_TYPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="admin-filter-select">
+              <span>Verification</span>
+              <select value={businessFilters.is_verified ?? ""} onChange={(event) => businessesList.setFilters({ is_verified: event.target.value })}>
+                <option value="">All</option>
+                <option value="true">Verified</option>
+                <option value="false">Unverified</option>
+              </select>
+            </label>
+          </div>
+          {businessChips.length > 0 ? (
+            <div className="admin-filter-chips">
+              <span className="admin-filter-chips-label">Active business filters</span>
+              {businessChips.map((chip) => (
+                <span key={chip.key} className="admin-filter-chip">
+                  {chip.label}
+                  <Button variant="ghost" size="sm" aria-label={`Remove filter ${chip.label}`} onClick={() => clearBusinessFilter(chip.clears)}>×</Button>
+                </span>
+              ))}
+              <Button variant="outline" size="sm" onClick={clearBusinessFilters}>Clear filters</Button>
+            </div>
+          ) : null}
           <div className="table-card" aria-busy={businessesResource.loading}>
             {!businessesResource.data && businessesResource.loading && visibleBusinesses.length === 0 ? (
               <TableSkeleton columns={4} rows={6} label="Loading businesses" />
             ) : visibleBusinesses.length === 0 ? (
-              <EmptyList query={businessesList.q} label="businesses" onClear={businessesSearch.clear} />
+              !businessesResource.error && (
+                <EmptyList
+                  query={businessesList.q}
+                  hasFilters={businessChips.length > 0}
+                  label="businesses"
+                  onClear={businessesSearch.clear}
+                  onClearFilters={clearBusinessFilters}
+                />
+              )
             ) : (
               <table className="data-table admin-compact-table">
                 <thead><tr><th scope="col">Business</th><th scope="col">Type</th><th scope="col" className="table-status">Status</th><th scope="col">Actions</th></tr></thead>
@@ -407,8 +575,10 @@ export default function AdminDashboardPage() {
                       cells={[
                         { key: "business", content: business.business_name },
                         { key: "type", content: business.business_type ?? "-" },
-                        { key: "status", content: <span className={`status ${business.is_verified ? "notified" : "waiting"}`}>{business.is_verified ? "Verified" : "Unverified"}</span> },
-                        { key: "actions", content: <button type="button" className="admin-action-btn" disabled={busy} onClick={() => requestToggleBusinessVerified(business)}>{busy ? "Updating…" : business.is_verified ? "Unverify" : "Verify"}</button> },
+                        { key: "status", content: <Badge className={`status ${business.is_verified ? "notified" : "waiting"}`}>{business.is_verified ? "Verified" : "Unverified"}</Badge> },
+                        { key: "actions", content: canToggleBusinessVerification(business) ? (
+                          <Button variant="outline" size="sm" disabled={busy} onClick={() => requestToggleBusinessVerified(business)}>{busy ? "Updating…" : business.is_verified ? "Unverify" : "Verify"}</Button>
+                        ) : "-" },
                       ]}
                     >
                       <dl>

@@ -10,17 +10,21 @@ import {
   ShoppingCart,
   Truck,
 } from "lucide-react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
 import { apiGet } from "../lib/api";
 import { bannersForProducts } from "../lib/productBanners";
 import ProductDetailModal from "../components/ui/ProductDetailModal";
 import ProductCard from "../features/products/ProductCard";
+import { WholesalerAvatar } from "../features/suppliers/WholesalerCard";
 import { SupplierProfileSkeleton } from "../components/ui/pageSkeletons";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
+import Badge from "../components/ui/Badge";
+import "../components/ui/Button.css";
 import { readListUrlState, updateListUrlState } from "../lib/pagination";
 import { apiPath, normalizePage, shouldClampPage } from "../features/suppliers/marketplacePagination";
+import { matchesStoreBusiness } from "../features/suppliers/storeOwnership";
 import { useAuth } from "../auth/AuthProvider";
 import { ROUTE_ACCESS } from "../auth/roleAccess";
 import { useCart } from "../context/CartProvider";
@@ -48,8 +52,11 @@ export default function SupplierProfilePage() {
   const [error, setError] = useState(null);
 
   const { addProduct } = useCart();
-  const { hasAnyRole } = useAuth();
+  const { activeBusinessId, hasAnyRole } = useAuth();
   const canBuy = hasAnyRole(ROUTE_ACCESS["/cart"]);
+  const isOwnStore =
+    matchesStoreBusiness(activeBusinessId, supplier?.business_id) &&
+    hasAnyRole(ROUTE_ACCESS["/inventory"]);
   // A ?product_id= deep link must land on the products tab, not the shop tab.
   const [activeTab, setActiveTab] = useState(() =>
     searchParams.get("product_id") ? "products" : "shop",
@@ -151,6 +158,16 @@ export default function SupplierProfilePage() {
     () => bannersForProducts(products)[0] ?? null,
     [products],
   );
+
+  const searchingCategories = activeTab === "categories";
+  const searchLabel = searchingCategories ? "Search categories" : "Search products";
+  const searchInput = searchingCategories ? categorySearchInput : productSearchInput;
+  const setSearchInput = searchingCategories ? setCategorySearchInput : setProductSearchInput;
+
+  function applySearch(query) {
+    const prefix = searchingCategories ? "category" : "product";
+    setSearchParams(updateListUrlState(searchParams, { q: query }, { prefix }), { replace: true });
+  }
 
   function switchTab(tab) {
     setActiveTab(tab);
@@ -258,15 +275,10 @@ export default function SupplierProfilePage() {
 
   return (
     <AppLayout>
-      <div className={`supplier-profile-page${activeTab === "products" ? " supplier-profile-page--products" : ""}`}>
+      <div className="supplier-profile-page">
         <section className="profile-bar">
           <div className="profile-info">
-            <div className="circle-btn">
-              <img
-                src="https://images.unsplash.com/photo-1534723452862-4c874018d66d?auto=format&fit=crop&q=80&w=160"
-                alt={`${supplier?.business_name ?? "Supplier"} profile photo`}
-              />
-            </div>
+            <WholesalerAvatar name={supplier?.business_name} className="supplier-profile-avatar" />
             <div className="profile-text">
               <div className="supplier-name">
                 <span>{supplier?.business_name ?? "Supplier"}</span>
@@ -278,53 +290,65 @@ export default function SupplierProfilePage() {
                 <span className="location">
                   <MapPin size={14} /> {supplier?.city ?? "-"}
                 </span>
+                {isOwnStore && <Badge>Your store</Badge>}
               </div>
             </div>
           </div>
-
+          {isOwnStore && (
+            <Link to="/inventory" className="ui-btn ui-btn--primary ui-btn--md">
+              Manage products
+            </Link>
+          )}
         </section>
 
         <div className="supplier-profile-tools">
-        {activeTab === "products" && (
+          <nav className="tab-nav" aria-label="Supplier sections">
+            {["shop", "products", "categories"].map((tab) => (
+              <button
+                key={tab}
+                className={`tab-btn${activeTab === tab ? " active" : ""}`}
+                onClick={() => switchTab(tab)}
+              >
+                {tab.charAt(0).toUpperCase() + tab.slice(1)}
+              </button>
+            ))}
+          </nav>
           <SearchField
-            className="supplier-list-search supplier-product-search"
-            value={productSearchInput}
-            onChange={setProductSearchInput}
-            onSubmit={(next) => setSearchParams(updateListUrlState(searchParams, { q: next }, { prefix: "product" }), { replace: true })}
-            onClear={() => {
-              setProductSearchInput("");
-              setSearchParams(updateListUrlState(searchParams, { q: "" }, { prefix: "product" }), { replace: true });
+            compact
+            value={searchInput}
+            onChange={setSearchInput}
+            onSubmit={(query) => {
+              applySearch(query);
+              if (activeTab === "shop") switchTab("products");
             }}
-            label="Search products"
-            placeholder="Search products"
+            onClear={() => {
+              setSearchInput("");
+              applySearch("");
+            }}
+            label={searchLabel}
+            placeholder={searchLabel}
           />
-        )}
-        <nav className="tab-nav" aria-label="Supplier sections">
-          {["shop", "products", "categories"].map((tab) => (
-            <button
-              key={tab}
-              className={`tab-btn${activeTab === tab ? " active" : ""}`}
-              onClick={() => switchTab(tab)}
-            >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </button>
-          ))}
-        </nav>
         </div>
 
         {activeTab === "shop" && (
           <section className="shop-section">
             {heroBanner ? (
-              <button
-                type="button"
-                className="shop-banner"
-                onClick={() => switchTab("products")}
-              >
-                <img src={heroBanner.image} alt={heroBanner.alt} />
-                <span className="shop-banner-btn" style={heroBanner.button}>
-                  Shop Now →
-                </span>
-              </button>
+              isOwnStore ? (
+                <div className="shop-banner">
+                  <img src={heroBanner.image} alt={heroBanner.alt} />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="shop-banner"
+                  onClick={() => switchTab("products")}
+                >
+                  <img src={heroBanner.image} alt={heroBanner.alt} />
+                  <span className="shop-banner-btn" style={heroBanner.button}>
+                    Shop Now →
+                  </span>
+                </button>
+              )
             ) : (
               <div className="shop-hero">
                 <div className="shop-hero-text">
@@ -339,12 +363,15 @@ export default function SupplierProfilePage() {
                     Sourced from local farms and trusted partners - delivered
                     straight to your door.
                   </p>
-                  <button
-                    className="shop-hero-cta"
-                    onClick={() => switchTab("products")}
-                  >
-                    Browse Products →
-                  </button>
+                  {!isOwnStore && (
+                    <button
+                      type="button"
+                      className="shop-hero-cta"
+                      onClick={() => switchTab("products")}
+                    >
+                      Browse Products →
+                    </button>
+                  )}
                 </div>
                 <div className="shop-hero-image" />
               </div>
@@ -519,7 +546,6 @@ export default function SupplierProfilePage() {
               ))}
             </section>
           ))}
-        {activeTab === "categories" && <label className="supplier-list-search">Search categories<input value={categorySearchInput} onChange={(event) => setCategorySearchInput(event.target.value)} /></label>}
         {activeTab === "categories" && categoryError && <p className="grid-empty" role="alert">Could not load categories: {categoryError}</p>}
         {activeTab === "categories" && <PaginationControls pagination={categoryPagination} disabled={categoriesFetching} onPageChange={(nextPage) => setSearchParams(updateListUrlState(searchParams, { page: nextPage }, { prefix: "category" }))} onLimitChange={(nextLimit) => setSearchParams(updateListUrlState(searchParams, { limit: nextLimit }, { prefix: "category" }))} ariaLabel="Supplier categories pagination" className="supplier-profile-pagination" />}
 

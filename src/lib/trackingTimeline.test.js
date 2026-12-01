@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { trackingLocationText } from "./trackingTimeline.js";
+import { formatTrackingTimestamp, trackingLocationText } from "./trackingTimeline.js";
 
 const parcel = {
   destination_address: {
@@ -42,4 +42,16 @@ test("trackingLocationText distinguishes missing branch records", () => {
     trackingLocationText({ status_update: "Picked Up", branch_name: null }, parcel),
     "branch not recorded",
   );
+});
+
+test("formatTrackingTimestamp renders UTC scans in Manila time", () => {
+  assert.equal(
+    formatTrackingTimestamp("2026-11-30T16:31:43Z"),
+    "Dec 1, 2026, 12:31 AM",
+  );
+});
+
+test("formatTrackingTimestamp returns a dash for missing or invalid input", () => {
+  assert.equal(formatTrackingTimestamp(null), "-");
+  assert.equal(formatTrackingTimestamp("not-a-date"), "-");
 });

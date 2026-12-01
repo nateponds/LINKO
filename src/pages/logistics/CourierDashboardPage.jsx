@@ -1,5 +1,6 @@
+import { Skeleton } from "../../components/ui/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Search, X, MapPin, Package, ArrowUpRight, Check, AlertCircle } from "lucide-react";
+import { MapPin, Package, ArrowUpRight, Check, AlertCircle } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import AppLayout from "../../layouts/AppLayout";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -10,7 +11,7 @@ import { apiGet, apiSend } from "../../lib/api";
 import { statusClass, shortDate } from "../../lib/format";
 import { allowedNext, ONE_TAP_REMARKS, FAIL_REASONS, TRACKING_STATUSES, isReturning } from "../../lib/statusWorkflow";
 import { LogisticsNotice } from "./LogisticsStates";
-import { COURIER_EMPTY_COPY } from "./workflowHints";
+import { COURIER_EMPTY_COPY, trackingActionLabel } from "./workflowHints";
 import { CourierCardsSkeleton } from "../../components/ui/pageSkeletons";
 import { formatAddress } from "../../features/settings/addressCopy";
 import "./logistics.css";
@@ -20,17 +21,6 @@ const ASSIGNMENT_TABS = [
   { value: "active", label: "My active parcels" },
   { value: "completed", label: "Completed" },
 ];
-
-const ACTION_LABELS = {
-  "Picked Up": "Confirm pickup",
-  "Arrived at Branch": "Record branch arrival",
-  "Departed Branch": "Record branch departure",
-  "Out for Delivery": "Start delivery",
-  "Delivery Failed": "Report delivery issue",
-  "Out for Return": "Start return to sender",
-  Delivered: "Mark delivered",
-  Returned: "Confirm returned",
-};
 
 function useAssignmentPage(path) {
   const [reloadVersion, setReloadVersion] = useState(0);
@@ -92,7 +82,9 @@ function CourierStopDetails({ parcelId, returning, pickup, businessName }) {
     <div ref={addressRef}>
       <span className="courier-destination-label">{pickup ? "Pick up from" : returning ? "Return to sender" : "Deliver to"}</span>
       <h2>{businessName}</h2>
-      {detail && <div className="courier-destination-address">{address || "Address unavailable"}</div>}
+      <div className="courier-destination-address" title={address || undefined}>
+        {detail ? address || "Address unavailable" : <Skeleton width="70%" height="1lh" />}
+      </div>
     </div>
   );
 }
@@ -108,11 +100,9 @@ export default function CourierDashboardPage() {
   const [pendingAction, setPendingAction] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [successMessage, setSuccessMessage] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [searchDraft, setSearchDraft] = useState({ query: list.q, value: list.q });
   const [confirm, setConfirm] = useState(null);
   const savingRef = useRef(false);
-  const searchInputRef = useRef(null);
   const query = new URLSearchParams({ page: String(list.page), limit: String(list.limit), assignment });
   if (list.q) query.set("q", list.q);
   const resource = useAssignmentPage(`/api/parcels?${query.toString()}`);
@@ -121,15 +111,10 @@ export default function CourierDashboardPage() {
   const parcels = pageData?.items ?? null;
   const pagination = pageData?.pagination ?? null;
   const counts = pageData?.facets?.assignment_counts ?? { available: 0, active: 0, completed: 0 };
-  const searchVisible = searchOpen || !!list.q;
 
   if (searchDraft.query !== list.q) {
     setSearchDraft({ query: list.q, value: list.q });
   }
-
-  useEffect(() => {
-    if (searchOpen) searchInputRef.current?.focus();
-  }, [searchOpen]);
 
   useEffect(() => {
     return () => window.clearTimeout(searchTimerRef.current);
@@ -153,14 +138,10 @@ export default function CourierDashboardPage() {
     list.update({ q: searchDraft.value, filters: { assignment: value } });
   }
 
-  function toggleSearch() {
-    if (searchVisible) {
-      window.clearTimeout(searchTimerRef.current);
-      list.setQuery("");
-      setSearchOpen(false);
-    } else {
-      setSearchOpen(true);
-    }
+  function clearSearch() {
+    window.clearTimeout(searchTimerRef.current);
+    setSearchDraft({ query: list.q, value: "" });
+    list.setQuery("");
   }
 
   function handleQuickActionClick(parcel, statusUpdate, remarks) {
@@ -187,16 +168,16 @@ export default function CourierDashboardPage() {
         message: returned
           ? `Confirm parcel #${parcel.parcel_id} has been handed back to the sender? This closes the return and cannot be undone.`
           : `Mark parcel #${parcel.parcel_id} to ${receiver} as Delivered? This closes the delivery and cannot be undone.`,
-        confirmLabel: ACTION_LABELS[statusUpdate],
+        confirmLabel: trackingActionLabel(statusUpdate),
         onConfirm: () => { void handleQuickAction(parcel.parcel_id, statusUpdate, remarks); },
       });
       return;
     }
     if (statusUpdate === "Delivery Failed") {
       setConfirm({
-        title: "Record delivery failure?",
+        title: `${trackingActionLabel(statusUpdate)}?`,
         message: `Record parcel #${parcel.parcel_id} to ${receiver} as Delivery Failed with reason "${remarks}"? This cannot be undone.`,
-        confirmLabel: "Record failure",
+        confirmLabel: trackingActionLabel(statusUpdate),
         onConfirm: () => { void handleQuickAction(parcel.parcel_id, statusUpdate, remarks); },
       });
       return;
@@ -247,7 +228,11 @@ export default function CourierDashboardPage() {
             <MapPin size={18} className="parcel-card-icon" aria-hidden="true" />
             <CourierStopDetails parcelId={parcel.parcel_id} returning={returning} pickup={pickup} businessName={stopBusiness} />
           </div>
-          <div className="parcel-card-meta"><Package size={15} aria-hidden="true" /><span>{parcel.weight_kg} kg</span><span>ETA {shortDate(parcel.estimated_delivery_date)}</span></div>
+          <div className="parcel-card-meta">
+            <Package size={15} aria-hidden="true" />
+            <span>{parcel.weight_kg == null ? "-" : `${parcel.weight_kg} kg`}</span>
+            <span>Estimated delivery {shortDate(parcel.estimated_delivery_date)}</span>
+          </div>
 
           {reportingFailure ? (
             <form className="courier-failure" onSubmit={(event) => { event.preventDefault(); handleQuickActionClick(parcel, "Delivery Failed", failure.reason); }}>
@@ -257,7 +242,7 @@ export default function CourierDashboardPage() {
                 {FAIL_REASONS.map((reason) => <option key={reason}>{reason}</option>)}
               </select>
               <div className="parcel-card-actions">
-                <button className="courier-action-primary" type="submit" disabled={disabled || !failure.reason}>{pending ? "Saving…" : "Record issue"}</button>
+                <button className="courier-action-primary" type="submit" disabled={disabled || !failure.reason}>{pending ? "Saving…" : trackingActionLabel("Delivery Failed")}</button>
                 <button className="courier-action" type="button" disabled={disabled} onClick={() => { setFailure(null); requestAnimationFrame(() => document.getElementById(`issue-${parcel.parcel_id}`)?.focus()); }}>Cancel</button>
               </div>
             </form>
@@ -266,7 +251,7 @@ export default function CourierDashboardPage() {
               {next.map((status) => (
                 <button key={status} id={status === "Delivery Failed" ? `issue-${parcel.parcel_id}` : undefined} type="button" className={next.length === 1 || status === "Delivered" ? "courier-action-primary" : "courier-action"} disabled={disabled} onClick={() => handleQuickActionClick(parcel, status)}>
                   {status === "Delivered" && <Check size={17} aria-hidden="true" />}
-                  {pendingAction?.parcelId === parcel.parcel_id && pendingAction.status === status ? "Saving…" : status === "Out for Delivery" && parcel.current_status === "Delivery Failed" ? "Retry delivery" : ACTION_LABELS[status]}
+                  {pendingAction?.parcelId === parcel.parcel_id && pendingAction.status === status ? "Saving…" : trackingActionLabel(status, parcel.current_status)}
                 </button>
               ))}
             </div>
@@ -294,27 +279,18 @@ export default function CourierDashboardPage() {
           <select className="courier-view-picker" aria-label="Parcel view" value={assignment} onChange={(event) => changeAssignment(event.target.value)}>
             {ASSIGNMENT_TABS.map((tab) => <option key={tab.value} value={tab.value}>{tab.label} ({counts[tab.value] ?? 0})</option>)}
           </select>
-          <button className="courier-search-toggle" type="button" aria-label={searchVisible ? "Clear and close search" : "Search parcels"} aria-expanded={searchVisible} aria-controls="courier-search" onClick={toggleSearch}>
-            {searchVisible ? <X size={20} aria-hidden="true" /> : <Search size={20} aria-hidden="true" />}
-          </button>
-          <div id="courier-search" className={`courier-search${searchVisible ? " is-open" : ""}`}>
-            <SearchField
-              inputRef={searchInputRef}
-              value={searchDraft.value}
-              onChange={queueSearch}
-              onSubmit={(next) => {
-                window.clearTimeout(searchTimerRef.current);
-                list.setQuery(next);
-              }}
-              onClear={() => {
-                window.clearTimeout(searchTimerRef.current);
-                setSearchDraft({ query: list.q, value: "" });
-                list.setQuery("");
-              }}
-              label="Search parcel number or receiver"
-              placeholder="Parcel no. or receiver"
-            />
-          </div>
+          <SearchField
+            compact
+            value={searchDraft.value}
+            onChange={queueSearch}
+            onSubmit={(next) => {
+              window.clearTimeout(searchTimerRef.current);
+              list.setQuery(next);
+            }}
+            onClear={clearSearch}
+            label="Parcel number, sender, or receiver"
+            placeholder="Search parcel number, sender, or receiver"
+          />
         </div>
 
         <div className="courier-feedback" role="status">{successMessage && <><Check size={17} aria-hidden="true" />{successMessage}</>}</div>
@@ -327,20 +303,22 @@ export default function CourierDashboardPage() {
             <CourierCardsSkeleton />
           ) : resource.error && !parcels?.length ? (
             <LogisticsNotice
-              message={`Could not load assignments: ${resource.error.message}`}
+              message="Could not load assignments."
+              error={resource.error}
               onRetry={resource.reload}
             />
           ) : (parcels?.length ?? 0) === 0 ? (
             <LogisticsNotice
               message={list.q ? "No assignments match your search." : COURIER_EMPTY_COPY[assignment]}
-              onRetry={list.q ? () => list.setQuery("") : undefined}
+              onRetry={list.q ? clearSearch : undefined}
               retryLabel="Clear search"
             />
           ) : (
             <>
               {resource.error && (
                 <LogisticsNotice
-                  message={`Could not refresh assignments: ${resource.error.message}`}
+                  message="Could not load assignments. Showing previous results."
+                  error={resource.error}
                   onRetry={resource.reload}
                 />
               )}

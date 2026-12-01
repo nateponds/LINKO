@@ -5,6 +5,7 @@ import {
   allowedNext,
   countFailedAttempts,
   isReturning,
+  isTerminalStatus,
   returnTriggeredFromHistory,
   selectableTrackingStatuses,
 } from "./statusWorkflow.js";
@@ -36,6 +37,13 @@ test("allowedNext locks terminal statuses", () => {
   assert.deepEqual(allowedNext("Delivered"), []);
   assert.deepEqual(allowedNext("Returned"), []);
   assert.deepEqual(allowedNext("Cancelled"), []);
+});
+
+test("isTerminalStatus matches only closed parcel statuses", () => {
+  for (const status of ["Delivered", "Returned", "Cancelled"]) assert.equal(isTerminalStatus(status), true);
+  for (const status of ["Order Created", "Out for Delivery", "Delivery Failed", null, undefined, ""]) {
+    assert.equal(isTerminalStatus(status), false);
+  }
 });
 
 test("couriers get no actions for missing or unrecognized tracking states", () => {

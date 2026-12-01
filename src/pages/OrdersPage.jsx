@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState, useRef } from "react";
+import Badge from "../components/ui/Badge";
+import ListEmptyState from "../components/ui/ListEmptyState";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import AppLayout from "../layouts/AppLayout";
@@ -11,6 +13,7 @@ import { apiGet, apiSend } from "../lib/api";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
 import { useListUrlState } from "../hooks/useListUrlState";
+import { useListSearch } from "../hooks/useListSearch";
 import { peso, shortDate, statusClass } from "../lib/format";
 import { TableSkeleton } from "../components/ui/pageSkeletons";
 import ExpandableTableRow from "../components/ui/ExpandableTableRow";
@@ -86,44 +89,28 @@ export default function OrdersPage() {
   const { activeBusinessId } = useAuth();
   const location = useLocation();
   const list = useListUrlState();
+  const search = useListSearch(list);
   const statusFilter = new URLSearchParams(location.search).get("status") || "All";
-  const query = new URLSearchParams({ page: String(list.page), limit: String(list.limit) });
-  if (list.q) query.set("q", list.q);
+  const query = new URLSearchParams({ page: String(search.page), limit: String(list.limit) });
+  if (search.q) query.set("q", search.q);
   if (statusFilter !== "All") query.set("status", statusFilter.toLowerCase());
   const resource = useOrderPage(`/api/orders?${query.toString()}`);
-  const [searchDraft, setSearchDraft] = useState({ query: list.q, value: list.q });
-  const searchTimerRef = useRef(null);
-  if (searchDraft.query !== list.q) {
-    setSearchDraft({ query: list.q, value: list.q });
-  }
   const pageData = resource.data ?? resource.staleData;
   const orders = pageData?.items ?? null;
   const pagination = pageData?.pagination ?? null;
+  const hasPurchases = orders?.some((order) => activeBusinessId === order.buyer_business_id);
+  const hasSales = orders?.some((order) => activeBusinessId !== order.buyer_business_id);
+  const partnerColumnLabel = hasPurchases && hasSales ? "Seller / Customer" : hasSales ? "Customer" : "Seller";
   const [updatingId, setUpdatingId] = useState(null);
   const [actionError, setActionError] = useState(null);
 
 
   useEffect(() => {
-    return () => window.clearTimeout(searchTimerRef.current);
-  }, []);
-
-  useEffect(() => {
     const totalPages = resource.data?.pagination?.total_pages ?? 0;
-    if (totalPages > 0 && list.page > totalPages) {
+    if (totalPages > 0 && search.page > totalPages) {
       list.update({ page: totalPages }, { replace: true });
     }
-  }, [list, resource.data]);
-
-  function queueSearch(nextQuery) {
-    setSearchDraft({ query: list.q, value: nextQuery });
-    window.clearTimeout(searchTimerRef.current);
-    searchTimerRef.current = window.setTimeout(() => list.setQuery(nextQuery), 300);
-  }
-
-  function submitSearch(nextQuery) {
-    window.clearTimeout(searchTimerRef.current);
-    list.setQuery(String(nextQuery ?? ""));
-  }
+  }, [list, resource.data, search.page]);
 
   // Ship-order modal (wholesaler enters weight at handoff).
   const [shipOrder, setShipOrder] = useState(null);
@@ -166,6 +153,7 @@ export default function OrdersPage() {
       message: isReject
         ? `Reject order #${order.order_id} from ${order.buyer_business_name ?? "this buyer"} for ${peso(order.total)}? This cannot be undone.`
         : `Cancel order #${order.order_id} with ${order.wholesaler_business_name ?? "this seller"} for ${peso(order.total)}? This cannot be undone.`,
+      cancelLabel: "Keep order",
       confirmLabel: isReject ? "Reject order" : "Cancel order",
       onConfirm: () => { void updateOrderStatus(order.order_id, action.nextStatus); },
     });
@@ -243,15 +231,12 @@ export default function OrdersPage() {
           <h1>Orders</h1>
           <SearchField
             compact
-            value={searchDraft.value}
-            onChange={queueSearch}
-            onSubmit={submitSearch}
-            onClear={() => {
-              window.clearTimeout(searchTimerRef.current);
-              setSearchDraft({ query: list.q, value: "" });
-              list.setQuery("");
-            }}
+            value={search.value}
+            onChange={search.onChange}
+            onSubmit={search.submit}
+            onClear={() => search.submit("", { replace: true })}
             label="Search orders"
+            clearLabel="Clear search"
             placeholder="Search order no., customer, seller, invoice"
           />
         </div>
@@ -266,7 +251,7 @@ export default function OrdersPage() {
               key={tab}
               type="button"
               aria-pressed={normalizeStatus(statusFilter) === normalizeStatus(tab)}
-              onClick={() => list.setFilters({ status: tab === "All" ? "" : tab.toLowerCase() })}
+              onClick={() => list.update({ q: search.q, filters: { status: tab === "All" ? "" : tab.toLowerCase() } })}
             >
               {tab}
             </button>
@@ -284,18 +269,17 @@ export default function OrdersPage() {
                   <button type="button" className="clear-list-filters" onClick={resource.reload}>Try again</button>
                 </div>
               ) : (orders?.length ?? 0) === 0 ? (
-                <div className="page-empty">
-                  {list.q || statusFilter !== "All" ? "No orders match these filters." : "No orders are visible for this account yet."}
-                  {(list.q || statusFilter !== "All") && (
+                <ListEmptyState message={search.q || statusFilter !== "All" ? "No orders match these filters." : "No orders are visible for this account yet."}>
+                  {(search.q || statusFilter !== "All") && (
                     <button
                       className="clear-list-filters"
                       type="button"
                       onClick={() => list.update({ q: "", filters: { status: "" } })}
                     >
-                      Clear filters
+                      {list.q ? "Clear search" : "Clear filters"}
                     </button>
                   )}
-                </div>
+                </ListEmptyState>
               ) : (
                 <>
                   {resource.error && (
@@ -309,7 +293,7 @@ export default function OrdersPage() {
                       <thead>
                         <tr>
                           <th scope="col">Order</th>
-                          <th scope="col">Business</th>
+                          <th scope="col">{partnerColumnLabel}</th>
                           <th scope="col" className="table-status">Status</th>
                           <th scope="col" className="order-number-cell">Total</th>
                           <th scope="col">Actions</th>
@@ -329,7 +313,7 @@ export default function OrdersPage() {
                             cells={[
                               { key: "order", className: "order-identity", content: <>#{order.order_id}<small>{shortDate(order.created_at)}</small></> },
                               { key: "partner", content: partner ?? "-" },
-                              { key: "status", content: <span className={`status ${statusClass(statusLabel(order.status))}`}>{statusLabel(order.status)}</span> },
+                              { key: "status", content: <Badge className={`status ${statusClass(statusLabel(order.status))}`}>{statusLabel(order.status)}</Badge> },
                               { key: "total", className: "order-number-cell", content: peso(order.total) },
                               {
                                 key: "actions",
@@ -365,8 +349,8 @@ export default function OrdersPage() {
                   <PaginationControls
                     pagination={pagination}
                     disabled={resource.loading}
-                    onPageChange={list.setPage}
-                    onLimitChange={list.setLimit}
+                    onPageChange={(page) => list.update({ q: search.q, page })}
+                    onLimitChange={(limit) => list.update({ q: search.q, limit })}
                     ariaLabel="Orders pagination"
                   />
                 </>
@@ -437,6 +421,7 @@ export default function OrdersPage() {
           title={confirm?.title}
           message={confirm?.message}
           confirmLabel={confirm?.confirmLabel}
+          cancelLabel={confirm?.cancelLabel}
           onConfirm={() => { confirm?.onConfirm?.(); setConfirm(null); }}
           onCancel={() => setConfirm(null)}
         />

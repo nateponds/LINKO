@@ -244,3 +244,115 @@ test("expiry records enforce business ownership and refuse administrators", { sk
     await pool.end();
   }
 });
+
+test("batches of soft-deleted products disappear from every inventory-batches list", { skip: !hasDb }, async () => {
+  const cookie = await loginAs("wholesaler@linko.test");
+  const pool = createPool();
+  const unique = `BATCH-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const batchNumbers = {
+    controlA: `${unique}-CTRL-A`,
+    controlB: `${unique}-CTRL-B`,
+    targetFresh: `${unique}-TGT-FRESH`,
+    targetDepleted: `${unique}-TGT-DEPLETED`,
+  };
+  let controlProductId;
+  let targetProductId;
+
+  const listBatches = async (query = "") => {
+    const response = await request(`/api/inventory-batches?limit=50${query}`, {
+      headers: { Cookie: cookie },
+    });
+    assert.equal(response.status, 200);
+    return response.body;
+  };
+
+  const assertListed = (page, ...numbers) => {
+    const listed = page.items.map((item) => item.batch_number);
+    for (const number of numbers) assert.ok(listed.includes(number), `expected ${number} in list`);
+  };
+
+  const assertNotListed = (page, ...numbers) => {
+    const listed = page.items.map((item) => item.batch_number);
+    for (const number of numbers) assert.ok(!listed.includes(number), `expected ${number} absent from list`);
+  };
+
+  try {
+    for (const name of [`${unique}-control`, `${unique}-target`]) {
+      const created = await sendJson("/api/products", cookie, "POST", {
+        product_name: name,
+        sku: name,
+        unit_price: 1.25,
+        stock_quantity: 20,
+      });
+      assert.equal(created.status, 201);
+      if (!controlProductId) controlProductId = created.body.product_id;
+      else targetProductId = created.body.product_id;
+    }
+
+    for (const [productId, number] of [
+      [controlProductId, batchNumbers.controlA],
+      [controlProductId, batchNumbers.controlB],
+      [targetProductId, batchNumbers.targetFresh],
+      [targetProductId, batchNumbers.targetDepleted],
+    ]) {
+      const created = await sendJson("/api/inventory-batches", cookie, "POST", {
+        product_id: productId,
+        batch_number: number,
+        expires_on: "2999-01-01",
+      });
+      assert.equal(created.status, 201);
+    }
+
+    const targetBatchId = (await listBatches(`&product_id=${targetProductId}`)).items.find(
+      (item) => item.batch_number === batchNumbers.targetDepleted,
+    ).batch_id;
+    assert.equal(
+      (await sendJson(`/api/inventory-batches/${targetBatchId}`, cookie, "PATCH", { depleted: true })).status,
+      200,
+    );
+
+    // Baseline: both products' batches list normally, with accurate totals.
+    const before = await listBatches();
+    assertListed(before, batchNumbers.controlA, batchNumbers.controlB, batchNumbers.targetFresh, batchNumbers.targetDepleted);
+    assert.equal(before.pagination.total_items, before.items.length);
+
+    const targetPage = await listBatches(`&product_id=${targetProductId}`);
+    assert.equal(targetPage.items.length, 2);
+    assert.equal(targetPage.pagination.total_items, 2);
+
+    const controlPage = await listBatches(`&product_id=${controlProductId}`);
+    assert.equal(controlPage.items.length, 2);
+    assert.equal(controlPage.pagination.total_items, 2);
+
+    const depletedBefore = await listBatches("&status=depleted");
+    assertListed(depletedBefore, batchNumbers.targetDepleted);
+
+    // Owner DELETE soft-deletes the product; its batches stay stored but never list.
+    const removed = await request(`/api/products/${targetProductId}`, {
+      method: "DELETE",
+      headers: { Cookie: cookie },
+    });
+    assert.equal(removed.status, 204);
+
+    const after = await listBatches();
+    assertListed(after, batchNumbers.controlA, batchNumbers.controlB);
+    assertNotListed(after, batchNumbers.targetFresh, batchNumbers.targetDepleted);
+    assert.equal(after.pagination.total_items, after.items.length);
+
+    const depletedAfter = await listBatches("&status=depleted");
+    assertNotListed(depletedAfter, batchNumbers.targetDepleted);
+
+    const directTarget = await listBatches(`&product_id=${targetProductId}`);
+    assert.deepEqual(directTarget.items, []);
+    assert.equal(directTarget.pagination.total_items, 0);
+
+    const directControl = await listBatches(`&product_id=${controlProductId}`);
+    assert.equal(directControl.items.length, 2);
+    assert.equal(directControl.pagination.total_items, 2);
+  } finally {
+    for (const productId of [controlProductId, targetProductId].filter(Boolean)) {
+      await pool.query("DELETE FROM products WHERE product_id = $1", [productId]);
+    }
+    await pool.end();
+  }
+});

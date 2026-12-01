@@ -30,6 +30,10 @@ export const HARD_FAIL_REASONS = ["Bad address", "Delivery refused"];
 
 const TERMINAL_STATUSES = new Set(["Delivered", "Returned", "Cancelled"]);
 
+export function isTerminalStatus(status) {
+  return TERMINAL_STATUSES.has(status);
+}
+
 // ponytail: this transition map is the single source of truth for courier
 // actions - dashboard buttons and detail-page options both derive from it,
 // no hardcoded status lists in the UI. Mirrors backend routes/logistics.js.
@@ -49,7 +53,7 @@ export function allowedNext(currentStatus, returnTriggered = false) {
   if (!currentStatus || !TRACKING_STATUSES.includes(currentStatus)) {
     return [];
   }
-  if (TERMINAL_STATUSES.has(currentStatus)) return [];
+  if (isTerminalStatus(currentStatus)) return [];
   if (currentStatus === "Delivery Failed") {
     return returnTriggered ? ["Arrived at Branch"] : ["Out for Delivery"];
   }
@@ -70,7 +74,7 @@ export function selectableTrackingStatuses(currentStatus, canUpdateAssignment, r
   const next = allowedNext(currentStatus, returnTriggered);
   // Coordinators/admins follow the same checkpoint map as couriers; their only
   // extra move is 'Cancelled' (terminal escape hatch), and never off a terminal.
-  if (canUpdateAssignment && currentStatus && !TERMINAL_STATUSES.has(currentStatus)) {
+  if (canUpdateAssignment && currentStatus && !isTerminalStatus(currentStatus)) {
     return [...next, "Cancelled"];
   }
   return next;
@@ -79,7 +83,7 @@ export function selectableTrackingStatuses(currentStatus, canUpdateAssignment, r
 // Return-leg cue: a parcel is on its way back to the sender once the return
 // leg is triggered and it has not yet reached a terminal scan.
 export function isReturning(currentStatus, returnTriggered) {
-  return returnTriggered && !TERMINAL_STATUSES.has(currentStatus);
+  return returnTriggered && !isTerminalStatus(currentStatus);
 }
 
 export function countFailedAttempts(trackingHistory) {

@@ -1,30 +1,15 @@
-import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { BadgeCheck, MapPin, Package, Search } from "lucide-react";
+import AlertBanner from "../../components/ui/AlertBanner";
+import Button from "../../components/ui/Button";
+import { useEffect, useEffectEvent, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Search } from "lucide-react";
 import PaginationControls from "../../components/ui/PaginationControls";
 import { apiGet } from "../../lib/api";
-import { hueOf, imageForSupplier, initialOf } from "../../lib/categoryImages";
 import { readListUrlState, updateListUrlState } from "../../lib/pagination";
 import { apiPath, normalizePage, shouldClampPage } from "../../lib/marketplacePagination";
 import { normalizeSearchQuery, searchParamsWithoutQuery } from "./marketplaceSearch.js";
 
-function SupplierImage({ businessId, businessName }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) {
-    return (
-      <div className="supplier-box-image supplier-box-image--monogram" style={{ "--avatar-hue": hueOf(businessName) }} aria-hidden="true">
-        {initialOf(businessName)}
-      </div>
-    );
-  }
-  return (
-    <div className="supplier-box-image">
-      <img src={imageForSupplier(businessId)} alt="" onError={() => setFailed(true)} />
-    </div>
-  );
-}
-
-function MarketplaceResults({ ProductCardComponent }) {
+function MarketplaceResults({ ProductCardComponent, SupplierCardComponent, onOpenProduct }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const q = normalizeSearchQuery(searchParams.get("q") ?? "");
   const category = searchParams.get("category") ?? "";
@@ -38,50 +23,57 @@ function MarketplaceResults({ ProductCardComponent }) {
   const [productPagination, setProductPagination] = useState({ page: productList.page, limit: productList.limit, total_items: 0, total_pages: 0 });
   const [supplierPagination, setSupplierPagination] = useState({ page: supplierList.page, limit: supplierList.limit, total_items: 0, total_pages: 0 });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  // Modal-only URL changes should keep the result cards and their focus targets mounted.
+  const clampPage = useEffectEvent((prefix, page) => {
+    setSearchParams(updateListUrlState(searchParams, { page }, { prefix }), {
+      replace: true,
+    });
+  });
 
   useEffect(() => {
     if (!category) return undefined;
-    let cancelled = false;
+    const controller = new AbortController();
     async function loadCategory() {
       try {
-        const categories = await apiGet("/api/categories/options");
-        if (cancelled) return;
+        const categories = await apiGet("/api/categories/options", { signal: controller.signal });
+        if (controller.signal.aborted) return;
         const match = (Array.isArray(categories) ? categories : []).find((item) => item.category_name === category);
         setResolvedCategory({ name: category, id: match?.category_id });
-      } catch {
-        if (!cancelled) setResolvedCategory({ name: category, id: undefined });
+      } catch (error) {
+        if (!controller.signal.aborted && error.name !== "AbortError") setResolvedCategory({ name: category, id: undefined });
       }
     }
     loadCategory();
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [category]);
 
   useEffect(() => {
     if (!categoryReady || !q) return undefined;
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     async function load() {
       let clamped = false;
       setLoading(true);
-      setError(null);
+      setError(false);
       try {
         const [productPage, supplierPage] = await Promise.all([
-          apiGet(apiPath("/api/products", { q, page: productList.page, limit: productList.limit, category_id: categoryId })),
-          apiGet(apiPath("/api/suppliers", { q, page: supplierList.page, limit: supplierList.limit, category_id: categoryId })),
+          apiGet(apiPath("/api/products", { q, page: productList.page, limit: productList.limit, category_id: categoryId }), { signal }),
+          apiGet(apiPath("/api/suppliers", { q, page: supplierList.page, limit: supplierList.limit, category_id: categoryId }), { signal }),
         ]);
-        if (cancelled) return;
+        if (signal.aborted) return;
         const nextProducts = normalizePage(productPage);
         const nextSuppliers = normalizePage(supplierPage);
         if (shouldClampPage(nextProducts.pagination)) {
           clamped = true;
-          setSearchParams(updateListUrlState(searchParams, { page: nextProducts.pagination.total_pages }, { prefix: "product" }), { replace: true });
+          clampPage("product", nextProducts.pagination.total_pages);
           return;
         }
         if (shouldClampPage(nextSuppliers.pagination)) {
           clamped = true;
-          setSearchParams(updateListUrlState(searchParams, { page: nextSuppliers.pagination.total_pages }, { prefix: "supplier" }), { replace: true });
+          clampPage("supplier", nextSuppliers.pagination.total_pages);
           return;
         }
         setProducts(nextProducts.items);
@@ -89,16 +81,14 @@ function MarketplaceResults({ ProductCardComponent }) {
         setSuppliers(nextSuppliers.items);
         setSupplierPagination(nextSuppliers.pagination);
       } catch (err) {
-        if (!cancelled) setError(err.message);
+        if (!signal.aborted && err.name !== "AbortError") setError(true);
       } finally {
-        if (!cancelled && !clamped) setLoading(false);
+        if (!signal.aborted && !clamped) setLoading(false);
       }
     }
     load();
-    return () => {
-      cancelled = true;
-    };
-  }, [categoryId, categoryReady, productList.limit, productList.page, q, searchParams, setSearchParams, supplierList.limit, supplierList.page]);
+    return () => controller.abort();
+  }, [attempt, categoryId, categoryReady, productList.limit, productList.page, q, supplierList.limit, supplierList.page]);
 
   function changeList(prefix, changes) {
     setSearchParams(updateListUrlState(searchParams, changes, { prefix }));
@@ -122,7 +112,7 @@ function MarketplaceResults({ ProductCardComponent }) {
       </div>
 
       {loading && <p className="grid-empty">Searching products and suppliers…</p>}
-      {error && <p className="grid-empty" role="alert">Could not load search results: {error}</p>}
+      {error && <AlertBanner variant="error" action={<Button variant="outline" size="sm" onClick={() => setAttempt((previous) => previous + 1)}>Try again</Button>}>Could not load search results.</AlertBanner>}
       {bothEmpty && (
         <div className="marketplace-results__empty">
           <Search size={28} aria-hidden="true" />
@@ -142,7 +132,9 @@ function MarketplaceResults({ ProductCardComponent }) {
               <p className="grid-empty">No products match “{q}”{scope}.</p>
             ) : (
               <div className="home-product-grid">
-                {products.map((product) => <ProductCardComponent product={product} key={product.product_id} />)}
+                {products.map((product) => (
+                  <ProductCardComponent product={product} onOpen={onOpenProduct} key={product.product_id} />
+                ))}
               </div>
             )}
             <PaginationControls
@@ -161,19 +153,9 @@ function MarketplaceResults({ ProductCardComponent }) {
             {suppliers.length === 0 ? (
               <p className="grid-empty">No suppliers match “{q}”{scope}.</p>
             ) : (
-              <div className="content-grid marketplace-results__suppliers">
+              <div className="home-wholesaler-row">
                 {suppliers.map((supplier) => (
-                  <Link to={`/suppliers/${supplier.business_id}`} className="supplier-box" key={supplier.business_id}>
-                    <SupplierImage businessId={supplier.business_id} businessName={supplier.business_name} />
-                    <div className="supplier-box-info">
-                      <h3>
-                        <span className="supplier-box-name" title={supplier.business_name}>{supplier.business_name}</span>
-                        {supplier.is_verified && <BadgeCheck size={16} className="verified-badge" aria-label="Verified" />}
-                      </h3>
-                      <p className="supplier-box-meta"><MapPin size={14} /> {supplier.city_municipality ?? supplier.city ?? "-"}</p>
-                      <p className="supplier-box-meta"><Package size={14} /> {supplier.product_count} product{supplier.product_count === 1 ? "" : "s"}</p>
-                    </div>
-                  </Link>
+                  <SupplierCardComponent supplier={supplier} key={supplier.business_id} />
                 ))}
               </div>
             )}

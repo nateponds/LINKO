@@ -91,7 +91,7 @@ export default function OrderDetails({ order, partnerLabel, partnerName }) {
             <Link className="order-invoice-link" to={`/invoices?invoice=${invoice.invoice_id}`}>
               {invoice.invoice_number ?? "View invoice"}
             </Link>
-          ) : "-"}</dd>
+          ) : "Not invoiced yet"}</dd>
         </div>
       </dl>
 

@@ -1,6 +1,10 @@
+import { Skeleton, SkeletonStatus } from "../../components/ui/Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../auth/AuthProvider";
 import { apiGet, apiSend } from "../../lib/api";
+import AlertBanner from "../../components/ui/AlertBanner";
+import Badge from "../../components/ui/Badge";
+import Button from "../../components/ui/Button";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import LocationModal from "./LocationModal";
 import { addressBookCopy, formatAddress } from "./addressCopy";
@@ -18,6 +22,7 @@ export default function BusinessLocation() {
   const [addresses, setAddresses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [actionError, setActionError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [editor, setEditor] = useState(null);
@@ -29,25 +34,26 @@ export default function BusinessLocation() {
   }, []);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     (async () => {
       setLoading(true);
       setLoadError(null);
       try {
-        const data = await apiGet("/api/settings/addresses");
-        if (!active) return;
+        const data = await apiGet("/api/settings/addresses", { signal });
+        if (signal.aborted) return;
         setAddresses(Array.isArray(data.addresses) ? data.addresses : []);
       } catch (err) {
-        if (active) {
+        if (!signal.aborted && err.name !== "AbortError") {
           setAddresses([]);
-          setLoadError(err.message);
+          setLoadError(true);
         }
       } finally {
-        if (active) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     })();
-    return () => { active = false; };
-  }, [activeBusinessId]);
+    return () => controller.abort();
+  }, [activeBusinessId, loadAttempt]);
 
   async function afterChange(message) {
     setNotice(message);
@@ -83,23 +89,23 @@ export default function BusinessLocation() {
         <p>{copy.intro}</p>
       </div>
 
-      {notice && (
-        <div role="status" aria-live="polite" className="settings-alert settings-alert-success">
-          {notice}
-        </div>
-      )}
-      {actionError && (
-        <div role="alert" className="settings-alert settings-alert-error">
-          {actionError}
-        </div>
-      )}
+      {notice && <AlertBanner variant="success" className="address-book-notice">{notice}</AlertBanner>}
+      {actionError && <AlertBanner variant="error" className="address-book-notice">{actionError}</AlertBanner>}
 
       <div className="settings-card">
         <div className="settings-card-body">
           {loading ? (
-            <p className="location-context">Loading addresses…</p>
+            <SkeletonStatus label="Loading addresses" className="skeleton-stack">
+              <Skeleton width="40%" height="1em" />
+              <Skeleton width="70%" height="1em" />
+            </SkeletonStatus>
           ) : loadError ? (
-            <p className="location-context">{loadError}</p>
+            <AlertBanner
+              variant="error"
+              action={<Button variant="outline" size="sm" onClick={() => setLoadAttempt((previous) => previous + 1)}>Try again</Button>}
+            >
+              Could not load addresses.
+            </AlertBanner>
           ) : addresses.length === 0 ? (
             <p className="location-context">No addresses yet. Add one to pin this business.</p>
           ) : (
@@ -113,43 +119,49 @@ export default function BusinessLocation() {
                       <div className="address-row-title">
                         <MapPin size={16} />
                         <strong>{address.label}</strong>
-                        {address.is_default && <span className="pill pill-success">Default</span>}
+                        {address.is_default && <Badge variant="success">Default</Badge>}
                         {address.has_coordinates ? (
-                          <span className="pill pill-success">
+                          <Badge variant="success">
                             <CheckCircle2 size={14} /> Pinned
-                          </span>
+                          </Badge>
                         ) : (
-                          <span className="pill pill-warning">
+                          <Badge variant="warning">
                             <AlertCircle size={14} /> Not pinned
-                          </span>
+                          </Badge>
                         )}
                       </div>
                       <p className="location-context">{line || "No street details yet"}</p>
+                      {blocked && (
+                        <p className="location-context" id={`address-delete-reason-${address.address_id}`}>
+                          {blocked}
+                        </p>
+                      )}
                     </div>
                     <div className="address-row-actions">
-                      <button
-                        type="button"
-                        className="settings-btn settings-btn-outline"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => {
                           setNotice(null);
                           setEditor({ mode: "edit", address });
                         }}
                       >
                         Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="settings-btn settings-btn-outline"
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
                         disabled={address.is_default}
                         onClick={() => { void makeDefault(address); }}
                       >
                         Set default
-                      </button>
-                      <button
-                        type="button"
-                        className="settings-btn settings-btn-danger"
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
                         disabled={Boolean(blocked)}
                         title={blocked ?? "Delete this address"}
+                        aria-describedby={blocked ? `address-delete-reason-${address.address_id}` : undefined}
                         onClick={() => setConfirm({
                           title: `Delete ${address.label}?`,
                           message: "This removes the address from the book. The default pin is unchanged.",
@@ -158,7 +170,7 @@ export default function BusinessLocation() {
                         })}
                       >
                         Delete
-                      </button>
+                      </Button>
                     </div>
                   </li>
                 );
@@ -167,16 +179,15 @@ export default function BusinessLocation() {
           )}
 
           <div className="location-actions">
-            <button
-              type="button"
-              className="settings-btn settings-btn-primary"
+            <Button
+              variant="primary"
               onClick={() => {
                 setNotice(null);
                 setEditor({ mode: "add", address: null });
               }}
             >
               {copy.add}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

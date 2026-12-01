@@ -1,3 +1,4 @@
+import Badge from "../components/ui/Badge";
 import { useDialogFocus } from "../components/ui/useDialogFocus";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -6,15 +7,20 @@ import AppLayout from "../layouts/AppLayout";
 import { useAuth } from "../auth/AuthProvider";
 import { apiGet, apiSend } from "../lib/api";
 import { peso } from "../lib/format";
+import Modal from "../components/ui/Modal";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import PaginationControls from "../components/ui/PaginationControls";
 import SearchField from "../components/ui/SearchField";
-import { readListUrlState, updateListUrlState } from "../lib/pagination";
+import { useListUrlState } from "../hooks/useListUrlState";
+import { useListSearch } from "../hooks/useListSearch";
 import { apiPath, normalizePage, shouldClampPage } from "../features/suppliers/marketplacePagination";
 import { TableSkeleton } from "../components/ui/pageSkeletons";
 import ExpandableTableRow from "../components/ui/ExpandableTableRow";
 import InventoryExpiry from "../features/inventory/InventoryExpiry";
 import { createProductWithBatch } from "../features/inventory/createProductWithBatch";
+import StockQuantityField from "../features/inventory/StockQuantityField";
+import { MAX_STOCK_QUANTITY, parseStockQuantity, STOCK_QUANTITY_ERROR } from "../features/inventory/stockQuantity";
+import { useLowStockProducts } from "../features/inventory/useLowStockProducts";
 import "./InventoryPage.css";
 
 const EMPTY_FORM = {
@@ -29,6 +35,16 @@ const EMPTY_FORM = {
 const EMPTY_BATCH = { batch_number: "", manufactured_on: "", received_on: "", expires_on: "", notes: "" };
 const EMPTY_FILTERS = { category: "", priceMin: "", priceMax: "", stock: "" };
 
+// URL ?stock= values map 1:1 onto the allowlisted /api/products stock_status
+// filters; "attention" is the dashboard restocking cohort (0–10, active only).
+// Unknown URL values fail closed: only own properties are mapped.
+const STOCK_FILTER_MAP = {
+  in: "in_stock",
+  low: "low_stock",
+  out: "out_of_stock",
+  attention: "attention",
+};
+
 function statusFor(status) {
   if (status === "out_of_stock")
     return { label: "Out of Stock", cls: "out-of-stock" };
@@ -39,8 +55,11 @@ function statusFor(status) {
 
 export default function InventoryPage() {
   const { activeBusinessId, hasAnyRole } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { page, limit, q } = readListUrlState(searchParams);
+  const [searchParams] = useSearchParams();
+  const list = useListUrlState();
+  const { update, limit } = list;
+  const search = useListSearch(list);
+  const { page, q } = search;
 
   const ownBusinessId = hasAnyRole(["wholesaler"])
     ? activeBusinessId
@@ -50,10 +69,10 @@ export default function InventoryPage() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
+  const [productsRevision, setProductsRevision] = useState(0);
   const [pagination, setPagination] = useState({ page, limit, total_items: 0, total_pages: 0 });
   const [error, setError] = useState(null);
 
-  const [searchTerm, setSearchTerm] = useState(q);
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS);
   const activeFilters = useMemo(() => ({
@@ -67,6 +86,7 @@ export default function InventoryPage() {
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState(null);
+  const [formStockError, setFormStockError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [includeBatch, setIncludeBatch] = useState(false);
   const [batch, setBatch] = useState(EMPTY_BATCH);
@@ -75,101 +95,62 @@ export default function InventoryPage() {
 
   const [stockPopover, setStockPopover] = useState(null);
   const [stockError, setStockError] = useState(null);
-  const [lowStockItems, setLowStockItems] = useState([]);
-  const [lowStockTotal, setLowStockTotal] = useState(0);
+  const { items: lowStockItems, total: lowStockTotal, refresh: refreshLowStock } = useLowStockProducts(ownBusinessId);
   const [showAllLowStock, setShowAllLowStock] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const [expiryProduct, setExpiryProduct] = useState(null);
   const [expiryRevision, setExpiryRevision] = useState(0);
 
   const filterWrapRef = useRef(null);
+  const productsRequest = useRef(null);
 
-  const loadProducts = useCallback(async () => {
+  const loadProducts = useCallback(async (signal) => {
     const path = apiPath("/api/products", {
       business_id: ownBusinessId ?? undefined,
       q, page, limit,
       category_id: activeFilters.category,
       min_price: activeFilters.priceMin,
       max_price: activeFilters.priceMax,
-      stock_status: activeFilters.stock === "in" ? "in_stock" : activeFilters.stock === "low" ? "low_stock" : activeFilters.stock === "out" ? "out_of_stock" : undefined,
+      stock_status: Object.hasOwn(STOCK_FILTER_MAP, activeFilters.stock)
+        ? STOCK_FILTER_MAP[activeFilters.stock]
+        : undefined,
     });
     try {
-      if (products.length) setFetching(true);
-      const data = await apiGet(path);
+      setFetching(true);
+      const data = await apiGet(path, { signal });
+      if (signal.aborted) return;
       const next = normalizePage(data);
       if (shouldClampPage(next.pagination)) {
-        setSearchParams(updateListUrlState(searchParams, { page: next.pagination.total_pages }), { replace: true });
+        update({ page: next.pagination.total_pages }, { replace: true });
         return;
       }
       setProducts(next.items);
       setPagination(next.pagination);
       setError(null);
     } catch (err) {
-      setError(err.message);
-    } finally { setFetching(false); }
-  }, [activeFilters, limit, ownBusinessId, page, products.length, q, searchParams, setSearchParams]);
-
-  const loadLowStock = useCallback(async () => {
-    if (!ownBusinessId) {
-      setLowStockItems([]);
-      setLowStockTotal(0);
-      return;
+      if (!signal.aborted) setError(err.message);
+    } finally {
+      if (!signal.aborted) setFetching(false);
     }
-    try {
-      const [low, out] = await Promise.all([
-        apiGet(apiPath("/api/products", {
-          business_id: ownBusinessId,
-          stock_status: "low_stock",
-          limit: 50,
-        })),
-        apiGet(apiPath("/api/products", {
-          business_id: ownBusinessId,
-          stock_status: "out_of_stock",
-          limit: 50,
-        })),
-      ]);
-      const lowPage = normalizePage(low);
-      const outPage = normalizePage(out);
-      const items = [...outPage.items, ...lowPage.items].sort((a, b) => {
-        const byQty = Number(a.stock_quantity) - Number(b.stock_quantity);
-        if (byQty !== 0) return byQty;
-        return String(a.product_name).localeCompare(String(b.product_name));
-      });
-      setLowStockItems(items);
-      setLowStockTotal(
-        Number(lowPage.pagination.total_items) + Number(outPage.pagination.total_items),
-      );
-    } catch {
-      setLowStockItems([]);
-      setLowStockTotal(0);
-    }
-  }, [ownBusinessId]);
+  }, [activeFilters, limit, ownBusinessId, page, q, update]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    productsRequest.current = controller;
 
     async function load() {
       setLoading(true);
       try {
-        await Promise.all([loadProducts(), loadLowStock()]);
+        await loadProducts(controller.signal);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     load();
 
-    return () => {
-      cancelled = true;
-    };
-  }, [loadLowStock, loadProducts]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (searchTerm !== q) setSearchParams(updateListUrlState(searchParams, { q: searchTerm }), { replace: true });
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [q, searchParams, searchTerm, setSearchParams]);
+    return () => controller.abort();
+  }, [loadProducts, productsRevision]);
 
   useEffect(() => {
     let cancelled = false;
@@ -206,6 +187,7 @@ export default function InventoryPage() {
     setBatch(EMPTY_BATCH);
     setFormData(EMPTY_FORM);
     setFormError(null);
+    setFormStockError(null);
     setModalOpen(true);
   }
 
@@ -223,31 +205,57 @@ export default function InventoryPage() {
       description: item.description ?? "",
     });
     setFormError(null);
+    setFormStockError(null);
     setModalOpen(true);
   }
 
-  const productDialogRef = useRef(null);
   const productNameRef = useRef(null);
+  const stockDialogRef = useRef(null);
+  const stockOpenerRef = useRef(null);
+  const stockInputRef = useRef(null);
   useDialogFocus({
-    open: modalOpen,
-    dialogRef: productDialogRef,
-    initialFocusRef: productNameRef,
-    onEscape: closeModal,
+    open: !!stockPopover,
+    dialogRef: stockDialogRef,
+    initialFocusRef: stockInputRef,
+    returnFocusRef: stockOpenerRef,
+    onEscape: () => setStockPopover(null),
+    closeOnBack: true,
   });
 
   function closeModal() {
-    if (saving) return;
+    if (saving) return false;
     setModalOpen(false);
   }
 
   function handleFormChange(field, value) {
+    if (field === "stock") setFormStockError(null);
     setFormData((prev) => ({ ...prev, [field]: value }));
+  }
+
+  function refreshProducts() {
+    productsRequest.current?.abort();
+    setProductsRevision((value) => value + 1);
+  }
+
+  function applySavedProduct(updatedProduct) {
+    if (updatedProduct) {
+      setProducts((items) => items.map((item) =>
+        item.product_id === updatedProduct.product_id ? updatedProduct : item,
+      ));
+    }
+    refreshLowStock(updatedProduct);
+    refreshProducts();
   }
 
   async function handleFormSubmit(e) {
     e.preventDefault();
     if (saving) return;
     setFormError(null);
+    const stock = formData.stock === "" ? 0 : parseStockQuantity(formData.stock);
+    if (stock === null) {
+      setFormStockError(STOCK_QUANTITY_ERROR);
+      return;
+    }
     setSaving(true);
 
     const body = {
@@ -257,25 +265,25 @@ export default function InventoryPage() {
       category_id: formData.category_id
         ? Number(formData.category_id)
         : undefined,
-      stock_quantity:
-        formData.stock === "" ? 0 : parseInt(formData.stock, 10) || 0,
+      stock_quantity: stock,
       image_url: formData.image_url.trim() || undefined,
       description: formData.description.trim() || undefined,
     };
 
     try {
       if (editingId) {
-        await apiSend(`/api/products/${editingId}`, { method: "PATCH", body });
+        const updated = await apiSend(`/api/products/${editingId}`, { method: "PATCH", body });
+        applySavedProduct(updated);
       } else {
         await createProductWithBatch(apiSend, body, includeBatch ? batch : null, createdProductRef.current, (id) => {
           createdProductRef.current = id;
           setCreatedProductId(id);
-          void Promise.all([loadProducts(), loadLowStock()]);
+          refreshLowStock();
+          refreshProducts();
         });
         if (includeBatch) setExpiryRevision((value) => value + 1);
       }
       setModalOpen(false);
-      await Promise.all([loadProducts(), loadLowStock()]);
     } catch (err) {
       setFormError(createdProductRef.current ? `Product saved, but the expiry batch could not be confirmed: ${err.message} You can retry the batch or close and add it from Expiry batches.` : err.message);
     } finally {
@@ -295,7 +303,8 @@ export default function InventoryPage() {
   async function handleDelete(item) {
     try {
       await apiSend(`/api/products/${item.product_id}`, { method: "DELETE" });
-      await Promise.all([loadProducts(), loadLowStock()]);
+      refreshLowStock();
+      refreshProducts();
     } catch (err) {
       setError(err.message);
     }
@@ -304,7 +313,8 @@ export default function InventoryPage() {
   async function handleRelist(item) {
     try {
       await apiSend(`/api/products/${item.product_id}/relist`);
-      await Promise.all([loadProducts(), loadLowStock()]);
+      refreshLowStock();
+      refreshProducts();
     } catch (err) {
       setError(err.status === 409 ? "Cannot relist: another active product may use this SKU. Edit the SKU and try again." : err.message);
     }
@@ -312,6 +322,7 @@ export default function InventoryPage() {
 
   /* ===== stock inline-edit popover ===== */
   function openStockEditor(item, anchor, focus = "exact") {
+    stockOpenerRef.current = document.activeElement;
     setStockError(null);
     setStockPopover({
       rowId: item.product_id,
@@ -331,6 +342,10 @@ export default function InventoryPage() {
       setStockPopover(null);
       return;
     }
+    if (window.matchMedia("(max-width: 700px)").matches) {
+      openStockEditor(item, null);
+      return;
+    }
 
     const rect = e.currentTarget.getBoundingClientRect();
     openStockEditor(item, {
@@ -339,67 +354,67 @@ export default function InventoryPage() {
     });
   }
 
-  function parseWholeQuantity(value) {
-    const text = String(value).trim();
-    if (!/^\d+$/.test(text)) return null;
-    const quantity = Number(text);
-    return Number.isSafeInteger(quantity) ? quantity : null;
+  function handleStockChange(field, value) {
+    setStockError((error) => error?.field === field ? null : error);
+    setStockPopover((popover) => ({ ...popover, [field]: value }));
   }
 
-  async function patchStock(newStock) {
+  async function patchStock(newStock, field) {
     if (!stockPopover) return;
     const rowId = stockPopover.rowId;
     setStockError(null);
     try {
-      await apiSend(`/api/products/${rowId}`, {
+      const updated = await apiSend(`/api/products/${rowId}`, {
         method: "PATCH",
         body: { stock_quantity: newStock },
       });
+      applySavedProduct(updated);
       setStockPopover(null);
-      await Promise.all([loadProducts(), loadLowStock()]);
     } catch (err) {
-      setStockError(err.message);
+      setStockError({ field, message: err.message });
     }
   }
 
   function saveExactStock() {
-    const newStock = parseWholeQuantity(stockPopover?.exact);
+    const newStock = parseStockQuantity(stockPopover.exact);
     if (newStock === null) {
-      setStockError("Enter a whole quantity of 0 or more.");
+      setStockError({ field: "exact", message: STOCK_QUANTITY_ERROR });
       return;
     }
-    void patchStock(newStock);
+    void patchStock(newStock, "exact");
   }
 
   function addReceivedStock() {
-    const received = parseWholeQuantity(stockPopover?.received);
-    if (received === null || received <= 0) {
-      setStockError("Enter a received quantity greater than 0.");
+    const received = parseStockQuantity(stockPopover.received);
+    if (received === null || received === 0) {
+      setStockError({ field: "received", message: "Enter a whole number from 1 to 2,147,483,647." });
       return;
     }
-    void patchStock(stockPopover.current + received);
+    const newStock = stockPopover.current + received;
+    if (newStock > MAX_STOCK_QUANTITY) {
+      setStockError({ field: "received", message: "Total stock cannot exceed 2,147,483,647." });
+      return;
+    }
+    void patchStock(newStock, "received");
   }
 
   /* ===== filter panel ===== */
   function handleFilterBtnClick(e) {
     e.stopPropagation();
+    // Seed the draft from the active (URL) filters so deep links like
+    // /inventory?stock=attention show their selection when the panel opens.
+    if (!filterPanelOpen) setDraftFilters(activeFilters);
     setFilterPanelOpen((v) => !v);
   }
 
   function applyFilters() {
-    setSearchParams(updateListUrlState(searchParams, { filters: draftFilters }));
+    update({ q, filters: draftFilters });
     setFilterPanelOpen(false);
   }
 
   function clearFilters() {
     setDraftFilters(EMPTY_FILTERS);
-    setSearchParams(updateListUrlState(searchParams, { filters: EMPTY_FILTERS }));
-  }
-
-  function submitSearch(nextQuery) {
-    const normalized = String(nextQuery ?? "");
-    setSearchTerm(normalized);
-    setSearchParams(updateListUrlState(searchParams, { q: normalized }));
+    update({ q, filters: EMPTY_FILTERS });
   }
 
   return (
@@ -410,10 +425,10 @@ export default function InventoryPage() {
           <div className="header-toolbar">
             <SearchField
               compact
-              value={searchTerm}
-              onChange={setSearchTerm}
-              onSubmit={submitSearch}
-              onClear={() => submitSearch("")}
+              value={search.value}
+              onChange={search.onChange}
+              onSubmit={search.submit}
+              onClear={() => search.submit("", { replace: true })}
               label="Search inventory"
               placeholder="Search products"
             />
@@ -503,6 +518,7 @@ export default function InventoryPage() {
                     <option value="in">In Stock</option>
                     <option value="low">Low on Stock</option>
                     <option value="out">Out of Stock</option>
+                    <option value="attention">Needs restocking (0–10)</option>
                   </select>
                 </div>
                 <div className="filter-actions">
@@ -579,10 +595,7 @@ export default function InventoryPage() {
               ) : error ? (
                 <div className="grid-empty" role="alert">
                   <strong>Could not load products.</strong>{" "}
-                  <button type="button" className="link-button" onClick={() => {
-                    setLoading(true);
-                    loadProducts();
-                  }}>Try again</button>
+                  <button type="button" className="link-button" onClick={refreshProducts}>Try again</button>
                 </div>
               ) : visibleProducts.length === 0 ? (
                 <div className="grid-empty"><p>{q || Object.values(activeFilters).some(Boolean) ? "No products match these filters." : "No products yet."}</p>{(q || Object.values(activeFilters).some(Boolean)) && <button type="button" className="link-button" onClick={clearFilters}>Clear filters</button>}</div>
@@ -633,7 +646,7 @@ export default function InventoryPage() {
                               key: "status",
                               content: (
                                 <div className="inventory-status-actions">
-                                  <span className={`status ${status.cls}`}>{status.label}</span>
+                                  <Badge className={`status ${status.cls}`}>{status.label}</Badge>
                                   {canManage && <button type="button" className="link-button" aria-label={`Expiry batches for ${item.product_name}`} onClick={() => setExpiryProduct({ ...item, contextBusinessId: activeBusinessId })}>Expiry batches</button>}
                                 </div>
                               ),
@@ -658,137 +671,138 @@ export default function InventoryPage() {
                 </div>
               )}
           </div>
-          <PaginationControls pagination={pagination} disabled={fetching} onPageChange={(nextPage) => setSearchParams(updateListUrlState(searchParams, { page: nextPage }))} onLimitChange={(nextLimit) => setSearchParams(updateListUrlState(searchParams, { limit: nextLimit }))} ariaLabel="Inventory pagination" />
+          <PaginationControls pagination={pagination} disabled={fetching} onPageChange={(nextPage) => update({ q, page: nextPage })} onLimitChange={(nextLimit) => update({ q, limit: nextLimit })} ariaLabel="Inventory pagination" />
         </section>
 
         {ownBusinessId && <InventoryExpiry key={`expiry-${activeBusinessId}`} businessId={ownBusinessId} revision={expiryRevision} />}
         {expiryProduct && expiryProduct.contextBusinessId === activeBusinessId && <InventoryExpiry key={`${activeBusinessId}-${expiryProduct.product_id}`} product={expiryProduct} businessId={ownBusinessId} onClose={() => setExpiryProduct(null)} onChanged={() => setExpiryRevision((value) => value + 1)} />}
 
         {/* ===== Add/Edit item modal ===== */}
-        <div className={`modal-overlay${modalOpen ? " open" : ""}`} inert={!modalOpen}>
-          <div className="modal-box" ref={productDialogRef} role="dialog" aria-modal="true" aria-labelledby="product-dialog-title" tabIndex={-1}>
-            <button type="button" className="modal-close" aria-label="Close product form" onClick={closeModal}>
-              <X size={18} />
-            </button>
-            <h2 id="product-dialog-title">{editingId ? "Edit product" : "Add product"}</h2>
-            <form onSubmit={handleFormSubmit}>
-              <fieldset disabled={saving || !!createdProductId} className="product-fields">
-              <label>
-                SKU (optional)
-                <input
-                  type="text"
-                  value={formData.sku}
-                  onChange={(e) => handleFormChange("sku", e.target.value)}
-                />
-              </label>
+        <Modal
+          open={modalOpen}
+          title={editingId ? "Edit product" : "Add product"}
+          onClose={closeModal}
+          initialFocusRef={productNameRef}
+          size="sm"
+          className="inventory-product-modal"
+        >
+          <form onSubmit={handleFormSubmit}>
+            <fieldset disabled={saving || !!createdProductId} className="product-fields">
+            <label>
+              SKU (optional)
+              <input
+                type="text"
+                value={formData.sku}
+                onChange={(e) => handleFormChange("sku", e.target.value)}
+              />
+            </label>
 
-              <label>
-                Name
-                <input
-                  type="text"
-                  required
-                  ref={productNameRef}
-                  value={formData.name}
-                  onChange={(e) => handleFormChange("name", e.target.value)}
-                />
-              </label>
+            <label>
+              Name
+              <input
+                type="text"
+                required
+                ref={productNameRef}
+                value={formData.name}
+                onChange={(e) => handleFormChange("name", e.target.value)}
+              />
+            </label>
 
-              <label>
-                Price (₱)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  required
-                  value={formData.price}
-                  onChange={(e) => handleFormChange("price", e.target.value)}
-                />
-              </label>
+            <label>
+              Price (₱)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                required
+                value={formData.price}
+                onChange={(e) => handleFormChange("price", e.target.value)}
+              />
+            </label>
 
-              <label>
-                Category
-                <select
-                  value={formData.category_id}
-                  onChange={(e) =>
-                    handleFormChange("category_id", e.target.value)
-                  }
-                >
-                  <option value="">No category</option>
-                  {categories.map((c) => (
-                    <option key={c.category_id} value={c.category_id}>
-                      {c.category_name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <label>
+              Category
+              <select
+                value={formData.category_id}
+                onChange={(e) =>
+                  handleFormChange("category_id", e.target.value)
+                }
+              >
+                <option value="">No category</option>
+                {categories.map((c) => (
+                  <option key={c.category_id} value={c.category_id}>
+                    {c.category_name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-              <label>
-                Stock
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={formData.stock}
-                  onChange={(e) => handleFormChange("stock", e.target.value)}
-                />
-              </label>
+            <StockQuantityField
+              label="Stock"
+              value={formData.stock}
+              error={formStockError}
+              onChange={(e) => handleFormChange("stock", e.target.value)}
+            />
 
-              <label>
-                Image URL (optional)
-                <input
-                  type="text"
-                  value={formData.image_url}
-                  onChange={(e) =>
-                    handleFormChange("image_url", e.target.value)
-                  }
-                />
-              </label>
+            <label>
+              Image URL (optional)
+              <input
+                type="text"
+                value={formData.image_url}
+                onChange={(e) =>
+                  handleFormChange("image_url", e.target.value)
+                }
+              />
+            </label>
 
-              <label>
-                Description (optional)
-                <textarea
-                  rows="3"
-                  value={formData.description}
-                  onChange={(e) =>
-                    handleFormChange("description", e.target.value)
-                  }
-                />
-              </label>
+            <label>
+              Description (optional)
+              <textarea
+                rows="3"
+                value={formData.description}
+                onChange={(e) =>
+                  handleFormChange("description", e.target.value)
+                }
+              />
+            </label>
 
-              </fieldset>
-              {!editingId && <div className="initial-expiry">
-                <label className="initial-expiry-toggle"><input type="checkbox" checked={includeBatch} disabled={saving || !!createdProductId} onChange={(e) => setIncludeBatch(e.target.checked)} /> Add expiry details (optional)</label>
-                {includeBatch && <fieldset disabled={saving} className="product-fields">
-                  <p>Expiry batches do not change the product stock quantity.</p>
-                  <label>Batch / lot number<input required maxLength={100} value={batch.batch_number} onChange={(e) => setBatch({ ...batch, batch_number: e.target.value })} /></label>
-                  <label>Manufactured on (optional)<input type="date" max={batch.expires_on || undefined} value={batch.manufactured_on} onChange={(e) => setBatch({ ...batch, manufactured_on: e.target.value })} /></label>
-                  <label>Received on (defaults to today)<input type="date" value={batch.received_on} onChange={(e) => setBatch({ ...batch, received_on: e.target.value })} /></label>
-                  <label>Expires on<input type="date" required min={batch.manufactured_on || undefined} value={batch.expires_on} onChange={(e) => setBatch({ ...batch, expires_on: e.target.value })} /></label>
-                  <label>Notes (optional)<textarea maxLength={1000} value={batch.notes} onChange={(e) => setBatch({ ...batch, notes: e.target.value })} /></label>
-                </fieldset>}
-              </div>}
-              {formError && <p className="grid-empty" role="alert">{formError}</p>}
+            </fieldset>
+            {!editingId && <div className="initial-expiry">
+              <label className="initial-expiry-toggle"><input type="checkbox" checked={includeBatch} disabled={saving || !!createdProductId} onChange={(e) => setIncludeBatch(e.target.checked)} /> Add expiry details (optional)</label>
+              {includeBatch && <fieldset disabled={saving} className="product-fields">
+                <p>Expiry batches do not change the product stock quantity.</p>
+                <label>Batch / lot number<input required maxLength={100} value={batch.batch_number} onChange={(e) => setBatch({ ...batch, batch_number: e.target.value })} /></label>
+                <label>Manufactured on (optional)<input type="date" max={batch.expires_on || undefined} value={batch.manufactured_on} onChange={(e) => setBatch({ ...batch, manufactured_on: e.target.value })} /></label>
+                <label>Received on (defaults to today)<input type="date" value={batch.received_on} onChange={(e) => setBatch({ ...batch, received_on: e.target.value })} /></label>
+                <label>Expires on<input type="date" required min={batch.manufactured_on || undefined} value={batch.expires_on} onChange={(e) => setBatch({ ...batch, expires_on: e.target.value })} /></label>
+                <label>Notes (optional)<textarea maxLength={1000} value={batch.notes} onChange={(e) => setBatch({ ...batch, notes: e.target.value })} /></label>
+              </fieldset>}
+            </div>}
+            {formError && <p className="grid-empty" role="alert">{formError}</p>}
 
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={closeModal}
-                  disabled={saving}
-                >
-                  {createdProductId ? "Close" : "Cancel"}
-                </button>
-                <button type="submit" className="btn-primary" disabled={saving}>
-                  {saving ? "Saving…" : "Save Item"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={closeModal}
+                disabled={saving}
+              >
+                {createdProductId ? "Close" : "Cancel"}
+              </button>
+              <button type="submit" className="btn-primary" disabled={saving}>
+                {saving ? "Saving…" : editingId ? "Save changes" : "Save product"}
+              </button>
+            </div>
+          </form>
+        </Modal>
 
         {/* ===== Stock inline-edit popover ===== */}
         {stockPopover && (
           <div
+            ref={stockDialogRef}
+            role="dialog"
+            aria-labelledby="stock-popover-title"
+            tabIndex={-1}
             className={`stock-popover open${stockPopover.top == null ? " centered" : ""}`}
             style={
               stockPopover.top == null
@@ -796,43 +810,35 @@ export default function InventoryPage() {
                 : { top: stockPopover.top, left: stockPopover.left }
             }
           >
-            <p className="stock-popover-title">
-              {stockPopover.productName}
-              <span>On hand: {stockPopover.current}</span>
-            </p>
-            <label>
-              Exact quantity
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={stockPopover.exact}
-                autoFocus={stockPopover.focus === "exact"}
-                onChange={(e) =>
-                  setStockPopover((p) => ({ ...p, exact: e.target.value }))
-                }
-              />
-            </label>
+            <div className="stock-popover-header">
+              <p id="stock-popover-title" className="stock-popover-title">
+                {stockPopover.productName}
+                <span>On hand: {stockPopover.current}</span>
+              </p>
+              <button type="button" className="ui-modal__close" aria-label="Close stock editor" onClick={() => setStockPopover(null)}>
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <StockQuantityField
+              label="Exact quantity"
+              value={stockPopover.exact}
+              error={stockError?.field === "exact" ? stockError.message : null}
+              ref={stockPopover.focus === "exact" ? stockInputRef : undefined}
+              onChange={(e) => handleStockChange("exact", e.target.value)}
+            />
             <div className="stock-popover-actions">
               <button type="button" className="btn-primary" onClick={saveExactStock}>
                 Set quantity
               </button>
             </div>
-            <label>
-              Received quantity
-              <input
-                type="number"
-                min="1"
-                step="1"
-                placeholder="Add to on hand"
-                value={stockPopover.received}
-                autoFocus={stockPopover.focus === "received"}
-                onChange={(e) =>
-                  setStockPopover((p) => ({ ...p, received: e.target.value }))
-                }
-              />
-            </label>
-            {stockError && <p className="stock-popover-error">{stockError}</p>}
+            <StockQuantityField
+              label="Received quantity"
+              placeholder="Add to on hand"
+              value={stockPopover.received}
+              error={stockError?.field === "received" ? stockError.message : null}
+              ref={stockPopover.focus === "received" ? stockInputRef : undefined}
+              onChange={(e) => handleStockChange("received", e.target.value)}
+            />
             <div className="stock-popover-actions">
               <button
                 type="button"

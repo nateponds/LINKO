@@ -140,15 +140,6 @@
   border-radius: 5px;
 }
 
-.auth-page .auth-error  {
-  font-size: 13px;
-  color: #ad3030;
-  padding: 12px;
-  background: #fff3f2;
-  border-radius: 6px;
-  line-height: 1.5;
-}
-
 .auth-page .auth-submit  {
   width: 100%;
   min-height: 50px;

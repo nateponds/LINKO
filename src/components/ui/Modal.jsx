@@ -12,6 +12,9 @@ export default function Modal({
   children,
   footer,
   className = "",
+  backdropClassName = "",
+  initialFocusRef,
+  "aria-describedby": describedBy,
 }) {
   const titleId = useId();
   const dialogRef = useRef(null);
@@ -25,15 +28,16 @@ export default function Modal({
   useDialogFocus({
     open,
     dialogRef,
-    initialFocusRef: closeButtonRef,
+    initialFocusRef: initialFocusRef ?? closeButtonRef,
     onEscape: onClose,
+    closeOnBack: true,
   });
 
   if (!open) return null;
 
   return (
     <div
-      className="ui-modal-backdrop"
+      className={`ui-modal-backdrop ${backdropClassName}`.trim()}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose?.();
       }}
@@ -43,6 +47,7 @@ export default function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
+        aria-describedby={describedBy}
         tabIndex="-1"
         ref={dialogRef}
       >

@@ -119,12 +119,6 @@
   padding: 0 14px;
 }
 
-.skeleton-supplier-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 20px;
-}
-
 .skeleton-wholesaler-row {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

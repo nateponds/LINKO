@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { query } from "../../db.js";
+import { manilaDaySql } from "../../lib/calendarDates.js";
 import { requireAnyRole, requireAuth } from "../../middleware/auth.js";
 import {
   LATEST_PARCEL_LOG_SQL,
@@ -51,8 +52,7 @@ router.get(
          FROM parcels p
          ${LATEST_PARCEL_LOG_SQL}
          CROSS JOIN LATERAL (
-           SELECT (latest.scanned_at AT TIME ZONE current_setting('TimeZone')
-                   AT TIME ZONE 'Asia/Manila')::date AS manila_date
+           SELECT ${manilaDaySql("latest.scanned_at")} AS manila_date
          ) scan
          CROSS JOIN LATERAL (
            SELECT latest.status_update = 'Delivered'

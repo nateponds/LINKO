@@ -1,34 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigationType, useSearchParams } from "react-router-dom";
-import { BadgeCheck, MapPin, Package } from "lucide-react";
+import { useNavigationType, useSearchParams } from "react-router-dom";
 import { apiGet } from "../../lib/api";
 import PaginationControls from "../../components/ui/PaginationControls";
 import SearchField from "../../components/ui/SearchField";
 import { useListUrlState } from "../../hooks/useListUrlState";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { apiPath, normalizePage, shouldClampPage } from "./marketplacePagination";
-import { hueOf, imageForSupplier, initialOf } from "../../lib/categoryImages";
-import { SupplierCardGridSkeleton } from "../../components/ui/pageSkeletons";
+import WholesalerCard from "./WholesalerCard";
+import { WholesalerRowSkeleton } from "../../components/ui/pageSkeletons";
 
 const LIST_OPTIONS = { prefix: "supplier" };
-
-/* Stock photo with a monogram fallback - an image that 404s or is blocked
-   swaps to the business initial instead of leaving a broken tile. */
-function SupplierImage({ businessId, businessName }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) {
-    return (
-      <div className="supplier-box-image supplier-box-image--monogram" style={{ "--avatar-hue": hueOf(businessName) }} aria-hidden="true">
-        {initialOf(businessName)}
-      </div>
-    );
-  }
-  return (
-    <div className="supplier-box-image">
-      <img src={imageForSupplier(businessId)} alt="" onError={() => setFailed(true)} />
-    </div>
-  );
-}
 
 function SupplierGrid() {
   const [searchParams] = useSearchParams();
@@ -115,8 +96,8 @@ function SupplierGrid() {
           onChange={(value) => setDraft({ q, value, edited: true })}
           onSubmit={submitSearch}
           onClear={() => submitSearch("")}
-          label="Search suppliers"
-          placeholder="Search suppliers"
+          label="Filter wholesalers"
+          placeholder="Filter by name or place"
         />
         {hasFilters && (
           <div className="grid-filter-bar">
@@ -135,22 +116,15 @@ function SupplierGrid() {
         </div>
       )}
       {loading ? (
-        <SupplierCardGridSkeleton gridClassName="content-grid" />
+        <WholesalerRowSkeleton count={8} label="Loading suppliers" gridClassName="home-wholesaler-row supplier-directory-grid" />
       ) : suppliers.length === 0 ? (
         error ? null : <div className="grid-empty">
           <p>{hasFilters ? "No suppliers match these filters." : "No suppliers are available yet."}</p>
         </div>
       ) : (
-        <section className="content-grid" aria-label="Supplier results">
+        <section className="home-wholesaler-row supplier-directory-grid" aria-label="Supplier results">
           {suppliers.map((supplier) => (
-            <Link to={`/suppliers/${supplier.business_id}`} className="supplier-box" key={supplier.business_id}>
-              <SupplierImage businessId={supplier.business_id} businessName={supplier.business_name} />
-              <div className="supplier-box-info">
-                <h3><span className="supplier-box-name" title={supplier.business_name}>{supplier.business_name}</span>{supplier.is_verified && <BadgeCheck size={16} className="verified-badge" aria-label="Verified" />}</h3>
-                <p className="supplier-box-meta"><MapPin size={14} /> {supplier.city_municipality ?? supplier.city ?? "-"}</p>
-                <p className="supplier-box-meta"><Package size={14} /> {supplier.product_count} product{supplier.product_count === 1 ? "" : "s"}</p>
-              </div>
-            </Link>
+            <WholesalerCard supplier={supplier} key={supplier.business_id} />
           ))}
         </section>
       )}

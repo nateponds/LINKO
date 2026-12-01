@@ -1,23 +1,26 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import AppLayout from "../../layouts/AppLayout";
 import TrackingTimeline from "../../features/logistics/TrackingTimeline";
+import Button from "../../components/ui/Button";
 import SupportModal from "../../components/ui/SupportModal";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import { ParcelRouteMap } from "../../components/ui/MapPicker";
-import { peso, shortDate, statusClass } from "../../lib/format";
+import { peso, shortDate } from "../../lib/format";
 import {
   returnTriggeredFromHistory,
   isReturning,
+  isTerminalStatus,
   ONE_TAP_REMARKS,
   FAIL_REASONS,
 } from "../../lib/statusWorkflow";
 import { useAuth } from "../../auth/AuthProvider";
-import { ACTION_ACCESS } from "../../auth/roleAccess";
+import { ACTION_ACCESS, ROUTE_ACCESS } from "../../auth/roleAccess";
 import { apiGet, apiSend } from "../../lib/api";
 import { LogisticsNotice } from "./LogisticsStates";
-import { nextStatusesForRole } from "./workflowHints";
+import { courierActionCue, nextStatusesForRole, trackingActionLabel } from "./workflowHints";
+import { courierSelection, dispatchCourierError } from "./parcelAssignment";
 import { ParcelDetailSkeleton } from "../../components/ui/pageSkeletons";
 import "./logistics.css";
 
@@ -30,16 +33,9 @@ const addressLine = (a) =>
     .filter(Boolean)
     .join(", ");
 
-// An assigned courier stays selected. Otherwise preselect the branch
-// suggestion; the coordinator can still clear or replace it before submit.
-function courierSelection(parcel) {
-  if (parcel.latest_courier_id) return String(parcel.latest_courier_id);
-  if (parcel.suggested_courier_id) return String(parcel.suggested_courier_id);
-  return "";
-}
-
 export default function ParcelDetailPage() {
   const { parcelId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
 
   const [reloadToken, setReloadToken] = useState(0);
@@ -55,6 +51,7 @@ export default function ParcelDetailPage() {
   const [formBranch, setFormBranch] = useState("");
   const [formCourier, setFormCourier] = useState("");
   const [formRemarks, setFormRemarks] = useState("");
+  const statusSelectRef = useRef(null);
   const canUpdateAssignment = hasAnyRole(ACTION_ACCESS.assignParcel);
 
   const loadKey = `${parcelId}:${reloadToken}`;
@@ -130,7 +127,8 @@ export default function ParcelDetailPage() {
     returnTriggered,
     canUpdateAssignment,
   );
-  const canLogTrackingUpdate = statusOptions.length > 0;
+  const canLogParcelStatus = hasAnyRole(ACTION_ACCESS.logParcelStatus);
+  const canLogTrackingUpdate = canLogParcelStatus && statusOptions.length > 0;
   const selectedStatus = statusOptions.includes(formStatus)
     ? formStatus
     : statusOptions.includes(parcel?.current_status)
@@ -138,13 +136,21 @@ export default function ParcelDetailPage() {
       : statusOptions[0] ?? "";
   // Return-leg red cue: return triggered and not yet back at the sender.
   const returning = isReturning(parcel?.current_status, returnTriggered);
+  const outForReturn = parcel?.current_status === "Out for Return";
   const lastScan = parcel?.tracking_history?.at(-1);
-  const branchLabel = parcel?.latest_branch_id
-    ? (lastScan?.branch_name ?? `Branch #${parcel.latest_branch_id}`)
-    : "No branch assigned";
+  const branchLabel = parcel?.latest_branch_id ? (lastScan?.branch_name ?? "-") : "Unassigned";
   const courierLabel = parcel?.latest_courier_id
-    ? (lastScan?.courier_name ?? `Courier #${parcel.latest_courier_id}`)
-    : "No courier assigned";
+    ? (lastScan?.courier_name ?? "-")
+    : "Unassigned";
+
+  function goBack() {
+    if (location.key === "default") {
+      const courierList = !canUpdateAssignment && hasAnyRole(ROUTE_ACCESS["/courier"]);
+      navigate(courierList ? "/courier" : "/logistics", { replace: true });
+    } else {
+      navigate(-1);
+    }
+  }
 
   // Validate first so an invalid update never opens a confirmation dialog.
   function handleTrackingSubmit() {
@@ -160,6 +166,16 @@ export default function ParcelDetailPage() {
     if (selectedStatus === "Delivery Failed" && !FAIL_REASONS.includes(formRemarks)) {
       setUpdateError("A failure reason is required.");
       return;
+    }
+    // Dispatch legs move the parcel with a courier on the street: block the
+    // save before any confirmation dialog. Courier callers are exempt - their
+    // identity is stamped server-side, so the form courier stays blank.
+    if (canUpdateAssignment) {
+      const courierError = dispatchCourierError(selectedStatus, formCourier);
+      if (courierError) {
+        setUpdateError(courierError);
+        return;
+      }
     }
     const receiver = parcel?.receiver?.business_name ?? "the receiver";
     if (selectedStatus === "Delivered" || selectedStatus === "Returned") {
@@ -186,9 +202,9 @@ export default function ParcelDetailPage() {
     }
     if (selectedStatus === "Delivery Failed") {
       setConfirm({
-        title: "Record delivery failure?",
+        title: `${trackingActionLabel(selectedStatus)}?`,
         message: `Record parcel #${parcelId} to ${receiver} as Delivery Failed with reason "${formRemarks}"? This cannot be undone.`,
-        confirmLabel: "Record failure",
+        confirmLabel: trackingActionLabel(selectedStatus),
         onConfirm: () => { void submitTrackingUpdate(); },
       });
       return;
@@ -229,11 +245,29 @@ export default function ParcelDetailPage() {
     }
   }
 
+  function jumpToNextScan() {
+    const select = statusSelectRef.current;
+    select.focus({ preventScroll: true });
+    select.scrollIntoView({ block: "center" });
+  }
+
+  function keepScanControlVisible(event) {
+    const control = event.target;
+    if (!control.matches(":focus-visible")) return;
+
+    // Recheck after the browser's focus scroll, accounting for the fixed nav.
+    requestAnimationFrame(() => {
+      if (document.activeElement === control) {
+        control.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
   return (
     <AppLayout>
       <div className="logistics-page parcel-detail">
         <div className="parcel-subbar">
-          <button className="back-btn" onClick={() => navigate(-1)}>
+          <button type="button" className="back-btn" onClick={goBack}>
             <ArrowLeft size={15} /> Back
           </button>
           <div className="parcel-subbar-right">
@@ -248,26 +282,32 @@ export default function ParcelDetailPage() {
           <LogisticsNotice message="We couldn't find a parcel with that number." />
         ) : error ? (
           <LogisticsNotice
-            message={`Could not load parcel #${parcelId}: ${error}`}
+            message={`Could not load parcel #${parcelId}.`}
+            error={error}
             onRetry={() => setReloadToken((token) => token + 1)}
           />
         ) : (
           <div className="parcel-wrap">
+            {canLogTrackingUpdate && (
+              <Button className="parcel-scan-jump" onClick={jumpToNextScan}>
+                Log next scan
+              </Button>
+            )}
             {/* LEFT: parties, package, payment */}
             <aside className="parcel-cards">
               <div className="parcel-card route-card">
-                <span className="card-heading">Origin · Sender</span>
+                <span className="card-heading">{outForReturn ? "Return destination · Sender" : "Origin · Sender"}</span>
                 <span className="field-value"><strong>{parcel.sender.business_name}</strong></span>
                 <span className="field-value muted">{parcel.sender.contact_number}</span>
-                <span className="field-label">Origin</span>
+                <span className="field-label">{outForReturn ? "Return address" : "Origin"}</span>
                 <span className="field-value">{addressLine(parcel.origin_address)}</span>
               </div>
 
               <div className="parcel-card route-card">
-                <span className="card-heading">Destination · Receiver</span>
+                <span className="card-heading">{outForReturn ? "Outbound destination · Receiver" : "Destination · Receiver"}</span>
                 <span className="field-value"><strong>{parcel.receiver.business_name}</strong></span>
                 <span className="field-value muted">{parcel.receiver.contact_number}</span>
-                <span className="field-label">Destination</span>
+                <span className="field-label">{outForReturn ? "Outbound address" : "Destination"}</span>
                 <span className="field-value">{addressLine(parcel.destination_address)}</span>
               </div>
 
@@ -277,14 +317,14 @@ export default function ParcelDetailPage() {
                   <span className="field-label">Service Tier</span>
                   <span className="field-value">{parcel.tier.tier_name} ({parcel.tier.estimated_days}d)</span>
                   <span className="field-label">Weight</span>
-                  <span className="field-value">{parcel.weight_kg} kg</span>
+                  <span className="field-value">{parcel.weight_kg == null ? "-" : `${parcel.weight_kg} kg`}</span>
                   <span className="field-label">Dimensions</span>
                   <span className="field-value">{parcel.dimensions ?? "-"}</span>
                   <span className="field-label">Distance</span>
                   <span className="field-value">
                     {parcel.total_distance_km != null ? `${parcel.total_distance_km} km` : "-"}
                   </span>
-                  <span className="field-label">Promised ETA</span>
+                  <span className="field-label">Estimated delivery</span>
                   <span className="field-value">{shortDate(parcel.estimated_delivery_date)}</span>
                 </div>
               </div>
@@ -326,22 +366,21 @@ export default function ParcelDetailPage() {
                   {returning ? "Returning to sender - this parcel is" : "This parcel is"}
                 </span>
                 <h1 className="status-title">{parcel.current_status ?? "Unknown"}</h1>
-                <span className={`status ${statusClass(parcel.current_status)}`}>
-                  {parcel.current_status ?? "-"}
-                </span>
               </div>
 
               <div className="parcel-route-summary">
                 <div>
-                  <span className="field-label">Origin</span>
+                  <span className="field-label">{outForReturn ? "Return destination · Sender" : "Origin"}</span>
                   <strong>{parcel.sender.business_name}</strong>
-                  <span>{addressLine(parcel.origin_address) || "No origin address"}</span>
+                  <span>{addressLine(parcel.origin_address) || (outForReturn ? "No return address" : "No origin address")}</span>
                 </div>
-                <div>
-                  <span className="field-label">Destination</span>
-                  <strong>{parcel.receiver.business_name}</strong>
-                  <span>{addressLine(parcel.destination_address) || "No destination address"}</span>
-                </div>
+                {!outForReturn && (
+                  <div>
+                    <span className="field-label">Destination</span>
+                    <strong>{parcel.receiver.business_name}</strong>
+                    <span>{addressLine(parcel.destination_address) || "No destination address"}</span>
+                  </div>
+                )}
                 {canUpdateAssignment && (
                   <div>
                     <span className="field-label">Current assignment</span>
@@ -354,10 +393,11 @@ export default function ParcelDetailPage() {
               <ParcelRouteMap
                 key={`${parcel.parcel_id}-${parcel.planned_route?.length ? "planned" : "empty"}`}
                 stops={parcel.planned_route}
+                heading={outForReturn ? "Original outbound route" : undefined}
               />
 
-              {hasAnyRole(ACTION_ACCESS.logParcelStatus) && (
-                <div className="update-status-form">
+              {canLogParcelStatus && (
+                <div className="update-status-form" onFocus={keepScanControlVisible}>
                   <h3>{canUpdateAssignment ? "Assign and log the next status" : "Log the next status"}</h3>
                   {canLogTrackingUpdate ? (
                     <>
@@ -365,11 +405,12 @@ export default function ParcelDetailPage() {
                         <label>
                           <span>Available updates</span>
                           <select
+                            ref={statusSelectRef}
                             value={selectedStatus}
                             onChange={e => { setFormStatus(e.target.value); setUpdateError(null); }}
                           >
                             {statusOptions.map((status) => (
-                              <option key={status} value={status}>{status}</option>
+                              <option key={status} value={status}>{canUpdateAssignment ? status : trackingActionLabel(status, parcel.current_status)}</option>
                             ))}
                           </select>
                         </label>
@@ -391,7 +432,7 @@ export default function ParcelDetailPage() {
                               <span>Courier</span>
                               <select
                                 value={formCourier}
-                                onChange={e => setFormCourier(e.target.value)}
+                                onChange={e => { setFormCourier(e.target.value); setUpdateError(null); }}
                               >
                                 <option value="">No courier</option>
                                 {filteredCouriers.map(c => (
@@ -450,11 +491,15 @@ export default function ParcelDetailPage() {
                         disabled={updating || !selectedStatus}
                         className="update-submit"
                       >
-                        {updating ? "Saving..." : "Log Event"}
+                        {updating ? "Saving…" : canUpdateAssignment ? "Log event" : trackingActionLabel(selectedStatus, parcel.current_status)}
                       </button>
                     </>
                   ) : (
-                    <p className="form-note">No status updates are available. If this parcel is unfinished, ask a logistics coordinator to review it.</p>
+                    <p className="form-note">
+                      {isTerminalStatus(parcel.current_status)
+                        ? courierActionCue(parcel.current_status, returnTriggered)
+                        : "No status updates are available. If this parcel is unfinished, ask a logistics coordinator to review it."}
+                    </p>
                   )}
                 </div>
               )}

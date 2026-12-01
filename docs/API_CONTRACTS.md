@@ -49,8 +49,8 @@ unique ID tie-breaker.
 
 | Endpoint | Supported filters and `q` fields | Stable ordering |
 | --- | --- | --- |
-| `GET /api/admin/users` | `page`, `limit`, `q`; `q` matches user full name, email, membership business name, or membership role. | `created_at DESC, user_id DESC` |
-| `GET /api/admin/businesses` | `page`, `limit`, `q`; `q` matches business name/type or a member's full name/email. | `created_at DESC, business_id DESC` |
+| `GET /api/admin/users` | `page`, `limit`, `q`; `q` matches user full name, email, membership business name, or membership role. Optional `is_active=true\|false` account-status filter. | `created_at DESC, user_id DESC` |
+| `GET /api/admin/businesses` | `page`, `limit`, `q`; `q` matches business name/type or a member's full name/email. Drilldown filters: `type` (a known business type), `is_verified=true\|false`, `from`/`to` (YYYY-MM-DD Manila calendar dates over `businesses.created_at`; `from` must not be later than `to`). Count and page queries always apply identical conditions. | `created_at DESC, business_id DESC` |
 
 ```http
 GET /api/admin/users?q=warehouse&page=1&limit=10
@@ -89,6 +89,45 @@ that outcome, so `returned / total` is always a share of the same parcels. `from
 later than `to`; invalid values return `400`). Omitting both means all time (every parcel).
 The return rate shown in the UI is `returned / total`, computed client-side.
 
+### Platform analytics (admin)
+
+`GET /api/admin/analytics?period=7d|30d|90d` requires an authenticated
+`platform_admin` and returns platform-wide aggregates only (issue #78):
+
+```json
+{
+  "period": "30d",
+  "window": { "from": "2026-11-01", "to": "2026-11-30" },
+  "businesses": {
+    "total": 12, "buyers": 7, "wholesalers": 3, "logistics": 2,
+    "pendingVerification": 4, "newInPeriod": 5
+  },
+  "orders": {
+    "total": 30,
+    "byStatus": { "pending": 4, "accepted": 3, "preparing": 2,
+                  "shipped": 5, "delivered": 12, "cancelled": 2, "returned": 2 },
+    "grossPlacedOrderValue": 15430.75,
+    "trend": [{ "date": "2026-11-01", "orders": 0, "value": 0 }]
+  }
+}
+```
+
+`period` defaults to `30d`; unknown, blank, or repeated values return `400`.
+The business calendar is Philippine time: the window is the last 7/30/90
+Manila calendar days including today, and both the daily trend buckets and
+the `businesses.created_at` cohort use Manila calendar dates. Business KPIs
+(`total`, `buyers`, `wholesalers`, `logistics`, `pendingVerification`) are
+current all-time counts; only `newInPeriod` is window-scoped, and
+`pendingVerification` is the current `is_verified = false` state. Orders use
+the `orders.created_at` cohort with each order's CURRENT status across all
+seven statuses, zero-filled. `grossPlacedOrderValue` is the merchandise
+subtotal plus exactly one service-tier base fee per order, aggregated per
+order before summing - it is gross placed-order value, not net revenue.
+`trend` contains exactly 7, 30, or 90 consecutive zero-filled daily buckets
+whose totals reconcile with the headline order totals. The response carries
+no order, buyer, product, or unit-price detail, so order KPIs have no admin
+drilldown.
+
 ### Marketplace lists
 
 `GET /api/products`, `GET /api/suppliers`, and supplier detail-category
@@ -99,7 +138,7 @@ object.
 
 | Endpoint | Filters and search fields | Stable ordering |
 | --- | --- | --- |
-| `GET /api/products` | `business_id` and `category_id` positive integers; `min_price`/`max_price` non-negative (`min_price <= max_price`); `stock_status` is `out_of_stock`, `low_stock`, or `in_stock`; `sort=name` (default) or `sort=featured`; `q` matches product name, SKU, or category name. | `name`: `product_name ASC, product_id ASC`; `featured`: verified wholesaler first, newest first, then product name and product ID. |
+| `GET /api/products` | `business_id` and `category_id` positive integers; `min_price`/`max_price` non-negative (`min_price <= max_price`); `stock_status` is `out_of_stock`, `low_stock`, `in_stock`, or `attention` (active products with 10 or fewer units — the dashboard restocking cohort); `sort=name` (default) or `sort=featured`; `q` matches product name, SKU, or category name. | `name`: `product_name ASC, product_id ASC`; `featured`: verified wholesaler first, newest first, then product name and product ID. |
 | `GET /api/suppliers` | `category_id` positive integer; `sort=name` (default) or `sort=featured`; `q` matches business name, address province, or address city/municipality. | `name`: `business_name ASC, business_id ASC`; `featured`: verified first, active-product count descending, business name, business ID. |
 | `GET /api/suppliers/:id/categories` | `q` matches category name. Missing/non-wholesaler supplier is `404`. | `name ASC, category_id ASC` |
 
@@ -303,6 +342,9 @@ warning window, and `fresh` after it. The warning window defaults to 30 days.
 
 - `GET /api/inventory-batches` — paginated list. Optional filters: `q`,
   `product_id`, `business_id` (must be the active business), `status`, and `days` (0–3650).
+  Every list (unfiltered and every `status`, including `depleted`) shows only
+  batches whose product is active (`is_active = TRUE`); batches of soft-deleted
+  products stay stored but never list.
 - `POST /api/inventory-batches` — requires `product_id`, `batch_number`, and
   `expires_on`; optionally accepts `manufactured_on`, `received_on`, and `notes`.
 - `PATCH /api/inventory-batches/:id` — updates batch metadata or accepts
@@ -319,8 +361,9 @@ List responses use the standard `items` / `pagination` envelope and include
 `expiry_window_days`. Dates and status use the database calendar date. Expiry
 checks are advisory; depletion and batch edits do not change product quantities
 or automatically allocate or block orders. Existing stock has no inferred
-expiry date until a batch is recorded. Soft-deleted products retain batch
-records for review; permanently deleting a product cascades to its batches.
+expiry date until a batch is recorded. Soft-deleted products keep their batch
+records stored, but those batches no longer appear in inventory-batches lists;
+permanently deleting a product cascades to its batches.
 
 ---
 
@@ -363,7 +406,7 @@ Supplier upgrade/application is not offered. Account type is chosen at `/api/aut
 
 ## 2b. Product & Category Domain (`/api/products`, `/api/categories`) - Milestone 2
 
-All endpoints require authentication (`401` unauthenticated). `stock_status` is derived, never stored: `out_of_stock` when `stock_quantity = 0`, `low_stock` at 1–10, `in_stock` above 10. `unit_price` is a decimal string (`NUMERIC(12,2)`).
+All endpoints require authentication (`401` unauthenticated). `stock_status` is derived, never stored: `out_of_stock` when `stock_quantity = 0`, `low_stock` at 1–10, `in_stock` above 10. The `stock_status=attention` query filter is not a derived value: it selects active products with 10 or fewer units (0–10), the dashboard restocking cohort. `unit_price` is a decimal string (`NUMERIC(12,2)`).
 
 **Product JSON shape (returned everywhere):**
 
@@ -410,7 +453,7 @@ Roles: `buyer`, `wholesaler` (`403` otherwise). `404` if missing or inactive.
 
 Roles: `wholesaler` (platform admins get `403`: they are never sellers).
 
-**Body:** `product_name` (required, non-empty, ≤100), `unit_price` (required, number ≥ 0), `sku?` (≤50), `description?`, `category_id?`, `stock_quantity?` (int ≥ 0, default 0), `image_url?`.
+**Body:** `product_name` (required, non-empty, ≤100), `unit_price` (required, number ≥ 0), `sku?` (≤50), `description?`, `category_id?`, `stock_quantity?` (integer from 0 to 2,147,483,647, default 0), `image_url?`. Invalid stock quantities return `400` with a message naming `stock_quantity`; the same bounds apply to PATCH, including stock adjustments.
 
 Owning `business_id` comes from the caller's `wholesaler` membership: 0 memberships → `403`; more than 1 → `400` ("multiple wholesaler businesses not supported yet"). A body `business_id` is ignored. Duplicate `sku` → `400`. Returns `201` + the created product (full shape).
 
@@ -772,6 +815,16 @@ Roles: `platform_admin` (edit existing tier pricing and SLAs).
 { "tier_id": 1, "tier_name": "Standard Edit", "base_fee": 50, "base_rate_per_kg": 25, "rate_per_km": 3, "estimated_days": 4 }
 ```
 
+Duplicate `tier_name` returns `409`.
+
+### 3.4.2 `POST /api/service-tiers`
+
+Roles: `platform_admin`. Same request body and validation as `PUT`. Returns `201` with the new tier in the GET shape. Duplicate `tier_name` returns `409`.
+
+### 3.4.3 `DELETE /api/service-tiers/:id`
+
+Roles: `platform_admin`. Returns `204`. Returns `409` when any order or parcel uses the tier, or when it is the last remaining tier; `404` when it does not exist.
+
 
 ### 3.5 (removed)
 
@@ -789,7 +842,7 @@ Roles: `courier`, `logistics_coordinator`, `platform_admin`. Appends a tracking 
 
 `status_update` is one of `Order Created | Picked Up | Arrived at Branch | Departed Branch | Out for Delivery | Delivery Failed | Out for Return | Delivered | Returned | Cancelled`; anything else returns `400`. `Cancelled` is coordinator/admin-only (`400` for couriers), blocked once the parcel is already terminal, and requires non-empty `remarks` as the cancellation reason (`400` otherwise).
 
-Courier identity is server-side: a courier caller's scan is stamped with their own linked `couriers.user_id` row and assigned handling branch, and any body `courier_id` / `branch_id` is ignored (a courier without a linked row gets `403`). Admin "create courier user" inserts the linked `couriers` row in the same transaction as the user account, so this link always exists for newly provisioned couriers. Coordinators/admins may pass an explicit `courier_id` and `branch_id` (or none). If no branch is supplied, the API carries forward the latest non-null branch for that parcel; if no courier is supplied by a coordinator/admin, the scan deliberately unassigns the parcel back to that branch pool. A courier's first scan on a pool parcel (`Picked Up`) is the claim that assigns it to them.
+Courier identity is server-side: a courier caller's scan is stamped with their own linked `couriers.user_id` row and assigned handling branch, and any body `courier_id` / `branch_id` is ignored (a courier without a linked row gets `403`). Admin "create courier user" inserts the linked `couriers` row in the same transaction as the user account, so this link always exists for newly provisioned couriers. Coordinators/admins may pass an explicit `courier_id` and `branch_id` (or none). If no branch is supplied, the API carries forward the latest non-null branch for that parcel; if no courier is supplied by a coordinator/admin, the scan deliberately unassigns the parcel back to that branch pool — except on dispatch legs: `Out for Delivery` and `Out for Return` require an explicit `courier_id`, and omitting it on those statuses returns `400` (`courier_id is required for Out for Delivery` / `courier_id is required for Out for Return`) without appending a scan. A courier's first scan on a pool parcel (`Picked Up`) is the claim that assigns it to them. The `suggested_courier_id` field on the parcel detail is advisory only (least-loaded active courier at the current branch): it never represents the current assignment and is never applied automatically — assignment happens only through an explicit `courier_id` on a scan.
 
 Courier-role updates follow an explicit **transition map** (migration 020 - the flow is non-linear, so the old forward-only integer rank is gone). Couriers cannot initialize parcels with a missing tracking status; those require coordinator review. Unknown statuses expose no courier actions and updates are rejected. Coordinators/admins retain initialization for legacy parcels with no tracking history:
 
@@ -840,7 +893,7 @@ single item shape only. Pagination/filter details are in the controlling contrac
 
 `is_available` gates **new automatic assignment only** (§3.3 resolver). It never blocks manual coordinator assignment via §3.6, never blocks status transitions on in-flight parcels, and toggling it never unassigns couriers. Retirement stays with `is_active`/DELETE below.
 
-`POST /api/branches` - roles: `logistics_coordinator`, `platform_admin`. Transactional: inserts an `addresses` row then the `branches` row referencing it. Sprint 13 adds optional `latitude`/`longitude` to the body - both or neither (shared coordinate validator: finite numbers or numeric strings; latitude ∈ [-90, 90], longitude ∈ [-180, 180]; exact (0,0) rejected; one-sided pair rejected; violations → `400`). New branches start `is_available: true`.
+`POST /api/branches` - roles: `logistics_coordinator`, `platform_admin`. Transactional: inserts an `addresses` row then the `branches` row referencing it. Sprint 13 adds optional `latitude`/`longitude` to the body - both or neither (shared coordinate validator: finite numbers or numeric strings; latitude ∈ [-90, 90], longitude ∈ [-180, 180]; exact (0,0) rejected; one-sided pair rejected; violations → `400`). New branches start `is_available: true`. Issue #88 adds shape validation for supplied optional text: `contact_number` must carry **7-15 digits** once spaces, hyphens, parentheses, and `+` are stripped (the submitted formatted value is stored verbatim, only trimmed); `postal_code` must be **exactly 4 digits**. Blank (`""`) and `null` stay allowed for these optional fields. Violations → field-specific `400` (`contact_number must contain 7 to 15 digits …`, `postal_code must be exactly 4 digits`).
 
 **Request Body:**
 
@@ -853,7 +906,7 @@ single item shape only. Pagination/filter details are in the controlling contrac
 
 **Response (`201 Created`):** the created branch in the `GET` row shape (plus `is_active: true`).
 
-`PATCH /api/branches/:id` - **Sprint 13, new.** Roles: `logistics_coordinator`, `platform_admin`. Partial update; omitted keys unchanged. Editable: `branch_name`, `contact_number`, `is_available` (boolean), and the address fields (`province`, `city_municipality`, `barangay`, `street_address`, `postal_code`, `latitude`, `longitude`). Branch row and its referenced `addresses` row are updated in one transaction. Coordinates follow the shared validator above; an explicit `latitude: null, longitude: null` pair unpins the branch (it then drops out of Haversine candidacy). Editing a branch address never rewrites existing parcels' `planned_route` snapshots. **`400`** on validation failure; **`404`** if no active branch with that id.
+`PATCH /api/branches/:id` - **Sprint 13, new.** Roles: `logistics_coordinator`, `platform_admin`. Partial update; omitted keys unchanged. Editable: `branch_name`, `contact_number`, `is_available` (boolean), and the address fields (`province`, `city_municipality`, `barangay`, `street_address`, `postal_code`, `latitude`, `longitude`). Branch row and its referenced `addresses` row are updated in one transaction. Coordinates follow the shared validator above; `contact_number` and `postal_code` follow the same supplied-value shape rules as POST (7-15 digits / exactly 4 digits); an explicit `latitude: null, longitude: null` pair unpins the branch (it then drops out of Haversine candidacy). Editing a branch address never rewrites existing parcels' `planned_route` snapshots. **`400`** on validation failure; **`404`** if no active branch with that id.
 
 **Response (`200 OK`):** the updated branch in the `GET` row shape.
 
@@ -887,7 +940,7 @@ Omitted keys are left unchanged. An explicit `"assigned_branch_id": null` unassi
 
 **Response (`200 OK`):** the updated courier in the `GET` shape. **`404`** if no active courier with that id.
 
-`DELETE /api/couriers/:id` - roles: `logistics_coordinator`, `platform_admin`. Soft delete (`is_active = false`); tracking history is preserved. Returns **`204`** (or `404` if not found/already inactive).
+`DELETE /api/couriers/:id` - roles: `logistics_coordinator`, `platform_admin`. Soft delete (`is_active = false`); tracking history is preserved. The `:id` must be a positive 32-bit integer or the request is rejected with **`400`**. The courier's active-load count (same latest-tracking-log definition as `GET /api/couriers`) is checked in the same transaction: while the courier still holds active (non-terminal) parcels the delete is refused with **`409`** ("Cannot delete courier: N active parcel(s); reassign them first."). Returns **`204`** (or `404` if not found/already inactive).
 
 ## 4. Admin Domain (`/api/admin`)
 
@@ -900,13 +953,25 @@ only. Use the controlling pagination contract for the response envelope.
 
 All users with aggregated business memberships, newest first.
 
+Optional filter: `is_active=true|false` on the account status. Missing means no filter; a repeated `is_active` or a value other than `true`/`false` returns `400`.
+
 ```json
 [
   { "user_id": 7, "full_name": "Jane Dela Cruz", "email": "jane@linko.test",
     "global_role": null, "is_active": true, "created_at": "2026-07-17T00:00:00.000Z",
-    "memberships": [ { "business_id": 1, "business_name": "Cebu Fresh Wholesale", "role": "courier" } ] }
+    "memberships": [ { "business_id": 1, "business_name": "Cebu Fresh Wholesale", "role": "courier" } ],
+    "courier_profile": null }
 ]
 ```
+
+Each row also carries a nullable `courier_profile` sourced from the user's
+`couriers` row (active row preferred, else the most recent one): `{ courier_id,
+is_active, phone_number, vehicle_type, assigned_branch_id }`, or `null` when the
+user has no couriers row. Admin UIs use it to flag active courier-role users
+whose profile is missing or soft-deleted ("Missing courier profile") and to
+prefill remediation. The admin operations `activeCouriers` count keeps counting
+`couriers.is_active = true` rows, so a flagged user is absent from both the
+couriers list and that count until remediated.
 
 ### 4.2 `POST /api/admin/users`
 
@@ -934,12 +999,53 @@ The last three fields are **courier-only** and all optional; they populate the l
 
 Body `{ "is_active": boolean }`. Deactivating (`false`) also deletes the user's live sessions so the lockout is immediate. **Response (`200 OK`):** the updated user. `404` if not found.
 
+`400` when an admin targets their own account ("Platform admins cannot
+deactivate their own account."), and - defense-in-depth - when the target is a
+`platform_admin` who is (or would be) the last active platform administrator
+("Cannot deactivate the last active platform administrator."). The update and
+the session deletion run in one transaction with the target row locked, and
+concurrent deactivations are serialized by a transaction-scoped advisory lock
+so two racing admins can never disable the final active account.
+
+### 4.3b `POST /api/admin/users/:id/courier-profile`
+
+Remediates a user flagged with a missing courier profile (see §4.1). Body:
+`{ "phone_number": string (required, trimmed non-empty, at most 20 characters),
+"vehicle_type": string (required, trimmed non-empty, at most 30 characters),
+"assigned_branch_id"?: number }` - when
+supplied/non-null the branch must reference an active branch, else **`400`**.
+
+The target must be an active user holding the `courier` business role, else
+**`400`** ("Courier profiles can only be saved for active users with the
+courier role."). One transaction, target user row locked:
+
+- an **active** couriers row already exists → **`409`** ("This user already has
+  an active courier profile.");
+- an **inactive** (soft-deleted) row exists → it is updated with the supplied
+  phone/vehicle/branch and `is_active` is set back to `true` (the remediation
+  path for seeded soft-deleted profiles);
+- **no row** exists → one is inserted from the user's `full_name` with the
+  supplied fields, `is_active = true`.
+
+Business memberships and login credentials are never touched (courier
+memberships already live on the canonical `LINKO Logistics` business,
+migration 022), and the `uq_couriers_user_active` partial unique index stays
+the writer-side guard against duplicate active profiles (a lost race surfaces
+as `409`). **Response (`200 OK`):** the saved profile in the same shape as the
+§4.1 `courier_profile` object: `{ courier_id, is_active, phone_number,
+vehicle_type, assigned_branch_id }`.
+
 ### 4.4 `GET /api/admin/businesses`
 
 This is a paginated list; the legacy array below illustrates an individual item
 only. Use the controlling pagination contract for the response envelope.
 
-All businesses with a summary of their member users, newest first.
+All businesses with a summary of their member users, newest first. Drilldown
+filters: `type` (a known business type), `is_verified=true|false`, and
+`from`/`to` (YYYY-MM-DD; compared against the Manila calendar day of
+`businesses.created_at`, matching the analytics `newInPeriod` window). Every
+filter must occur once; `from` must not be later than `to`; the count and
+page queries always apply identical conditions.
 
 ```json
 [
@@ -952,6 +1058,13 @@ All businesses with a summary of their member users, newest first.
 ### 4.5 `PATCH /api/admin/businesses/:id`
 
 Body `{ "is_verified": boolean }`. **Response (`200 OK`):** the updated business. `404` if not found.
+
+### 4.6 `GET /api/admin/analytics`
+
+Platform-wide aggregates for the admin analytics panel (issue #78); see the
+controlling "Platform analytics (admin)" contract above for the payload and
+semantics. No active-business membership is required: platform admins hold no
+memberships, so no `X-Active-Business` scoping applies.
 
 ---
 

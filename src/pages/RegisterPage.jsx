@@ -4,7 +4,16 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { defaultPathForSession, redirectPathForRoles } from "../auth/roleAccess";
 import AuthVisualPanel from "../components/ui/AuthVisualPanel";
+import AlertBanner from "../components/ui/AlertBanner";
 import "./LoginPage.css";
+
+const MIN_PASSWORD_LENGTH = 8;
+
+const REQUIRED_FIELDS = [
+  ["full_name", "Enter your full name."],
+  ["email", "Enter your email."],
+  ["business_name", "Enter a business name."],
+];
 
 const INITIAL_FORM = {
   full_name: "",
@@ -30,15 +39,25 @@ export default function RegisterPage() {
 
   function setField(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
+    setSubmitError("");
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
     setSubmitError("");
 
+    const missing = REQUIRED_FIELDS.find(([field]) => !form[field].trim());
+    if (missing) {
+      setSubmitError(missing[1]);
+      return;
+    }
     if (form.password !== form.confirm_password) {
       setSubmitError("Passwords do not match.");
-      return;                       // ponytail: reuses the form-level error, no per-field error state
+      return;
+    }
+    if (form.password.length < MIN_PASSWORD_LENGTH) {
+      setSubmitError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+      return;
     }
 
     setSubmitting(true);
@@ -96,7 +115,7 @@ export default function RegisterPage() {
                   type="email"
                   required
                   autoComplete="email"
-                  placeholder="Email"
+                  placeholder="you@business.com"
                   value={form.email}
                   onChange={(event) => setField("email", event.target.value)}
                 />
@@ -107,7 +126,7 @@ export default function RegisterPage() {
                 <input
                   type={showPassword ? "text" : "password"}
                   required
-                  minLength={8}
+                  minLength={MIN_PASSWORD_LENGTH}
                   autoComplete="new-password"
                   placeholder="Password (at least 8 characters)"
                   value={form.password}
@@ -128,9 +147,9 @@ export default function RegisterPage() {
                 <input
                   type={showPassword ? "text" : "password"}
                   required
-                  minLength={8}
+                  minLength={MIN_PASSWORD_LENGTH}
                   autoComplete="new-password"
-                  placeholder="Confirm Password"
+                  placeholder="Confirm password"
                   value={form.confirm_password}
                   onChange={(event) => setField("confirm_password", event.target.value)}
                 />
@@ -167,7 +186,7 @@ export default function RegisterPage() {
                 </select>
               </label>
 
-              {submitError && <p className="auth-error" role="alert">{submitError}</p>}
+              {submitError && <AlertBanner variant="error">{submitError}</AlertBanner>}
 
               <button type="submit" className="auth-submit" disabled={submitting}>
                 {submitting ? "Creating account..." : "Create account"}
