@@ -20,6 +20,7 @@ import { ACTION_ACCESS, ROUTE_ACCESS } from "../../auth/roleAccess";
 import { apiGet, apiSend } from "../../lib/api";
 import { LogisticsNotice } from "./LogisticsStates";
 import { courierActionCue, nextStatusesForRole, trackingActionLabel } from "./workflowHints";
+import { courierSelection, dispatchCourierError } from "./parcelAssignment";
 import { ParcelDetailSkeleton } from "../../components/ui/pageSkeletons";
 import "./logistics.css";
 
@@ -31,14 +32,6 @@ const addressLine = (a) =>
   [a.street_address, a.barangay, a.city_municipality, a.province, a.postal_code]
     .filter(Boolean)
     .join(", ");
-
-// An assigned courier stays selected. Otherwise preselect the branch
-// suggestion; the coordinator can still clear or replace it before submit.
-function courierSelection(parcel) {
-  if (parcel.latest_courier_id) return String(parcel.latest_courier_id);
-  if (parcel.suggested_courier_id) return String(parcel.suggested_courier_id);
-  return "";
-}
 
 export default function ParcelDetailPage() {
   const { parcelId } = useParams();
@@ -173,6 +166,16 @@ export default function ParcelDetailPage() {
     if (selectedStatus === "Delivery Failed" && !FAIL_REASONS.includes(formRemarks)) {
       setUpdateError("A failure reason is required.");
       return;
+    }
+    // Dispatch legs move the parcel with a courier on the street: block the
+    // save before any confirmation dialog. Courier callers are exempt - their
+    // identity is stamped server-side, so the form courier stays blank.
+    if (canUpdateAssignment) {
+      const courierError = dispatchCourierError(selectedStatus, formCourier);
+      if (courierError) {
+        setUpdateError(courierError);
+        return;
+      }
     }
     const receiver = parcel?.receiver?.business_name ?? "the receiver";
     if (selectedStatus === "Delivered" || selectedStatus === "Returned") {
@@ -429,7 +432,7 @@ export default function ParcelDetailPage() {
                               <span>Courier</span>
                               <select
                                 value={formCourier}
-                                onChange={e => setFormCourier(e.target.value)}
+                                onChange={e => { setFormCourier(e.target.value); setUpdateError(null); }}
                               >
                                 <option value="">No courier</option>
                                 {filteredCouriers.map(c => (
