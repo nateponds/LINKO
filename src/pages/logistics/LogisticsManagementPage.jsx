@@ -37,8 +37,6 @@ function problemText(problems) {
   return problems.join(" ");
 }
 
-// Backend 400s for branch contact/postal name the offending field; surface
-// them on the field itself instead of only the generic banner (issue #88).
 function useDebouncedListSearch({ q, update }) {
   const [draft, setDraft] = useState({ query: q, value: q });
   if (draft.query !== q) setDraft({ query: q, value: q });
@@ -391,6 +389,7 @@ export default function LogisticsManagementPage() {
         title: "Cannot delete courier",
         message: `${courier.full_name} has ${activeCount} active ${activeCount === 1 ? "parcel" : "parcels"}. Reassign them before deleting this courier.`,
         confirmLabel: "Got it",
+        dismissOnly: true,
         onConfirm: () => {},
       });
       return;
@@ -657,6 +656,7 @@ export default function LogisticsManagementPage() {
           title={confirm?.title}
           message={confirm?.message}
           confirmLabel={confirm?.confirmLabel}
+          dismissOnly={Boolean(confirm?.dismissOnly)}
           onConfirm={() => { confirm?.onConfirm?.(); setConfirm(null); }}
           onCancel={() => setConfirm(null)}
         />

@@ -56,7 +56,7 @@ export default function CourierProfileSetup({
             aria-describedby={fieldErrors.phone_number ? errorId("phone_number") : undefined}
           />
           {fieldErrors.phone_number ? (
-            <p className="logistics-form-error" id={errorId("phone_number")}>
+            <p className="admin-profile-error" id={errorId("phone_number")}>
               {fieldErrors.phone_number}
             </p>
           ) : null}
@@ -70,7 +70,7 @@ export default function CourierProfileSetup({
             aria-describedby={fieldErrors.vehicle_type ? errorId("vehicle_type") : undefined}
           />
           {fieldErrors.vehicle_type ? (
-            <p className="logistics-form-error" id={errorId("vehicle_type")}>
+            <p className="admin-profile-error" id={errorId("vehicle_type")}>
               {fieldErrors.vehicle_type}
             </p>
           ) : null}
@@ -93,7 +93,7 @@ export default function CourierProfileSetup({
             ))}
           </select>
           {fieldErrors.assigned_branch_id ? (
-            <p className="logistics-form-error" id={errorId("assigned_branch_id")}>
+            <p className="admin-profile-error" id={errorId("assigned_branch_id")}>
               {fieldErrors.assigned_branch_id}
             </p>
           ) : null}
