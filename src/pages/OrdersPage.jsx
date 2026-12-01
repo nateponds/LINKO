@@ -18,6 +18,11 @@ import { peso, shortDate, statusClass } from "../lib/format";
 import { TableSkeleton } from "../components/ui/pageSkeletons";
 import ExpandableTableRow from "../components/ui/ExpandableTableRow";
 import OrderDetails from "../features/orders/OrderDetails";
+import {
+  SPEND_PERIOD_OPTIONS,
+  spendSummaryNote,
+  spendTopWholesaler,
+} from "../features/orders/spendSummary";
 import "./OrdersPage.css";
 
 // Buyers can watch a parcel from these order states; earlier states have no
@@ -85,8 +90,39 @@ function useOrderPage(path) {
   };
 }
 
+// Spending summary fetch (issue #92). Unlike the order list there is no useful
+// stale display across period or business switches — the numbers would be
+// wrong for the new selection — so data clears instead of lingering.
+function useSpendSummary(enabled, period, businessId) {
+  const [reloadVersion, setReloadVersion] = useState(0);
+  const [state, setState] = useState({ data: null, error: null, key: null });
+  const key = enabled ? `${businessId}:${period}:${reloadVersion}` : "disabled";
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let active = true;
+    const controller = new AbortController();
+    apiGet(`/api/orders/summary?period=${period}`, { signal: controller.signal })
+      .then((data) => active && setState({ data, error: null, key }))
+      .catch((error) => {
+        if (active && error?.name !== "AbortError") {
+          setState((previous) => ({ data: null, error: error ?? previous.error, key }));
+        }
+      });
+    return () => { active = false; controller.abort(); };
+  }, [key, enabled, period]);
+
+  const current = state.key === key;
+  return {
+    data: current ? state.data : null,
+    error: current ? state.error : null,
+    loading: !current,
+    reload: useCallback(() => setReloadVersion((version) => version + 1), []),
+  };
+}
+
 export default function OrdersPage() {
-  const { activeBusinessId } = useAuth();
+  const { activeBusinessId, activeRoles } = useAuth();
   const location = useLocation();
   const list = useListUrlState();
   const search = useListSearch(list);
@@ -104,6 +140,12 @@ export default function OrdersPage() {
   const [updatingId, setUpdatingId] = useState(null);
   const [actionError, setActionError] = useState(null);
 
+  // Buyer spending summary strip (issue #92): shown only when the ACTIVE
+  // business holds the buyer role, since the summary is what that business
+  // spent as a buyer.
+  const isBuyerAccount = activeRoles.includes("buyer");
+  const [spendPeriod, setSpendPeriod] = useState("30d");
+  const spend = useSpendSummary(isBuyerAccount, spendPeriod, activeBusinessId);
 
   useEffect(() => {
     const totalPages = resource.data?.pagination?.total_pages ?? 0;
@@ -240,6 +282,51 @@ export default function OrdersPage() {
             placeholder="Search order no., customer, seller, invoice"
           />
         </div>
+
+        {isBuyerAccount && (
+          <section className="orders-summary" aria-label="Spending summary">
+            <div className="orders-summary-head">
+              <h2>Your spending</h2>
+              <label className="orders-summary-period">
+                <span>Period</span>
+                <select
+                  value={spendPeriod}
+                  onChange={(event) => setSpendPeriod(event.target.value)}
+                >
+                  {SPEND_PERIOD_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {spend.error ? (
+              <div className="orders-summary-error" role="alert">
+                <span>Could not load your spending summary.</span>
+                <button type="button" className="clear-list-filters" onClick={spend.reload}>
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <dl className="orders-summary-cells">
+                <div className="orders-summary-cell orders-summary-total">
+                  <dt>Total spend</dt>
+                  <dd>{spend.loading ? "₱—" : peso(spend.data?.total_spend ?? null)}</dd>
+                </div>
+                <div className="orders-summary-cell">
+                  <dt>Orders</dt>
+                  <dd>{spend.loading ? "—" : (spend.data?.order_count ?? 0)}</dd>
+                </div>
+                <div className="orders-summary-cell">
+                  <dt>Top wholesaler</dt>
+                  <dd>{spend.loading ? "—" : spendTopWholesaler(spend.data)}</dd>
+                </div>
+              </dl>
+            )}
+            <p className="orders-summary-note">{spendSummaryNote(spendPeriod)}</p>
+          </section>
+        )}
 
         <div
           className="status-tabs"
