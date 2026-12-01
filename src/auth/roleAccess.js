@@ -37,7 +37,7 @@ export const ROUTE_ACCESS = {
 export const ACTION_ACCESS = {
   assignParcel: ["logistics_coordinator", "platform_admin"],
   logParcelStatus: ["logistics_coordinator", "courier", "platform_admin"],
-  editServiceTier: ["platform_admin"],
+  manageServiceTiers: ["platform_admin"],
 };
 
 export const APP_NAV_ITEMS = [
