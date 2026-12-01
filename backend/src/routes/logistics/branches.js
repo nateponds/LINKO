@@ -7,6 +7,10 @@ import {
   parsePaginationQuery,
 } from "../../services/pagination.js";
 import {
+  validateBranchContactNumber,
+  validateBranchPostalCode,
+} from "../../services/branchContactValidation.js";
+import {
   asClientError,
   createHttpError,
   hasOwn,
@@ -26,6 +30,15 @@ const BRANCH_ADDRESS_FIELDS = [
   "postal_code",
 ];
 const REQUIRED_BRANCH_FIELDS = ["branch_name", "province", "city_municipality"];
+
+// Branch contact/postal values are free-form text in storage; the validators
+// only reject impossible shapes (issue #88) and never rewrite formatting.
+function validateBranchTextField(text, field, validate) {
+  const result = validate(text[field]);
+  if (!result.ok) {
+    throw createHttpError(400, result.error);
+  }
+}
 
 function normalizeBranchText(body, field, { required = false } = {}) {
   if (!hasOwn(body, field)) {
@@ -140,6 +153,8 @@ router.post(
           throw createHttpError(400, `${field} is required`);
         }
       }
+      validateBranchTextField(text, "contact_number", validateBranchContactNumber);
+      validateBranchTextField(text, "postal_code", validateBranchPostalCode);
 
       const latitudeProvided = hasOwn(body, "latitude");
       const longitudeProvided = hasOwn(body, "longitude");
@@ -214,6 +229,8 @@ router.patch(
       if (hasOwn(body, "is_available") && typeof body.is_available !== "boolean") {
         throw createHttpError(400, "is_available must be a boolean");
       }
+      validateBranchTextField(text, "contact_number", validateBranchContactNumber);
+      validateBranchTextField(text, "postal_code", validateBranchPostalCode);
 
       const latitudeProvided = hasOwn(body, "latitude");
       const longitudeProvided = hasOwn(body, "longitude");

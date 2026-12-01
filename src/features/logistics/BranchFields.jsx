@@ -1,21 +1,53 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import Button from "../../components/ui/Button";
 import MapPicker from "../../components/ui/MapPicker";
 import { EMPTY_PIN } from "./branchForm.js";
 
-export default function BranchFields({ form, onChange, invalid }) {
+// Persistent visible label + helper/error text per field (issue #88). The
+// label stays associated through htmlFor/id and the description switches
+// from hint to field-level error while that field is invalid.
+function LabeledInput({ id, label, hint, error, ...inputProps }) {
+  const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
+  return (
+    <div className="management-field">
+      <label className="management-field-label" htmlFor={id}>{label}</label>
+      <input id={id} aria-invalid={error ? true : undefined} aria-describedby={describedBy} {...inputProps} />
+      {error ? (
+        <p className="logistics-form-error" id={`${id}-error`}>{error}</p>
+      ) : hint ? (
+        <p className="management-field-hint" id={`${id}-hint`}>{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export default function BranchFields({ form, onChange, errors = {} }) {
   const [mapStatus, setMapStatus] = useState("loading");
   const hasPin = form.latitude !== "" || form.longitude !== "";
+  const fieldId = useId();
+  const id = (field) => `${fieldId}-${field}`;
+
+  const text = (field, label, { hint, required } = {}) => (
+    <LabeledInput
+      id={id(field)}
+      label={label}
+      hint={hint}
+      error={errors[field]}
+      required={required || undefined}
+      value={form[field]}
+      onChange={(event) => onChange({ [field]: event.target.value })}
+    />
+  );
 
   return (
     <>
-      <input aria-label="Branch name" aria-invalid={invalid} placeholder="Branch name" required value={form.branch_name} onChange={(event) => onChange({ branch_name: event.target.value })} />
-      <input aria-label="Contact number" aria-invalid={invalid} placeholder="Contact number" required value={form.contact_number} onChange={(event) => onChange({ contact_number: event.target.value })} />
-      <input aria-label="Province" aria-invalid={invalid} placeholder="Province" required value={form.province} onChange={(event) => onChange({ province: event.target.value })} />
-      <input aria-label="City or municipality" aria-invalid={invalid} placeholder="City or municipality" required value={form.city_municipality} onChange={(event) => onChange({ city_municipality: event.target.value })} />
-      <input aria-label="Barangay" placeholder="Barangay" value={form.barangay} onChange={(event) => onChange({ barangay: event.target.value })} />
-      <input aria-label="Street address" placeholder="Street address" value={form.street_address} onChange={(event) => onChange({ street_address: event.target.value })} />
-      <input aria-label="Postal code" placeholder="Postal code" value={form.postal_code} onChange={(event) => onChange({ postal_code: event.target.value })} />
+      {text("branch_name", "Branch name", { required: true })}
+      {text("contact_number", "Contact number", { required: true, hint: "7 to 15 digits; spaces, hyphens, parentheses, and + are allowed" })}
+      {text("province", "Province", { required: true })}
+      {text("city_municipality", "City or municipality", { required: true })}
+      {text("barangay", "Barangay")}
+      {text("street_address", "Street address")}
+      {text("postal_code", "Postal code", { hint: "4-digit ZIP code (e.g. 6000)" })}
       <MapPicker
         latitude={form.latitude}
         longitude={form.longitude}
