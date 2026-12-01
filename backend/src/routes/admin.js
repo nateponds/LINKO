@@ -171,10 +171,15 @@ router.get("/parcel-outcomes", async (req, res, next) => {
 });
 
 // GET /api/admin/users
-// All users with their aggregated memberships. Newest first.
+// All users with their aggregated memberships. Newest first. Optional filters:
+// q (name/email/business/role) and is_active=true|false (issue #85).
 router.get("/users", async (req, res, next) => {
   try {
     const { page, limit, offset, q } = parsePaginationQuery(req.query);
+    const isActive = readSingletonQueryString(req.query.is_active, "is_active");
+    if (isActive !== undefined && isActive !== "true" && isActive !== "false") {
+      throw createHttpError(400, "is_active must be true or false");
+    }
     const params = [];
     const conditions = [];
     if (q) {
@@ -190,6 +195,12 @@ router.get("/users", async (req, res, next) => {
              AND (search_b.business_name ILIKE $${params.length} OR search_bm.role ILIKE $${params.length})
         )
       )`);
+    }
+    // Added after q so the count and page queries below always apply the
+    // identical condition set (users.is_active, migration 011).
+    if (isActive !== undefined) {
+      params.push(isActive === "true");
+      conditions.push(`u.is_active = $${params.length}`);
     }
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
 

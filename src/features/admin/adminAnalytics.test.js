@@ -9,6 +9,7 @@ import {
   buildTrendPoints,
   businessFilterChips,
   businessTypeLabel,
+  canToggleBusinessVerification,
   formatTrendLabel,
   normalizeAnalytics,
   readBusinessFilters,
@@ -237,4 +238,16 @@ test("businessFilterChips handles partial windows and empty filter sets", () => 
   ]);
   assert.deepEqual(businessFilterChips({}), []);
   assert.deepEqual(businessFilterChips(null), []);
+});
+
+test("canToggleBusinessVerification excludes non-marketplace businesses", () => {
+  // Marketplace businesses keep the verify toggle.
+  assert.equal(canToggleBusinessVerification({ business_type: "buyer" }), true);
+  assert.equal(canToggleBusinessVerification({ business_type: "wholesaler" }), true);
+  // Platform ("other") and logistics orgs never sell on the marketplace.
+  assert.equal(canToggleBusinessVerification({ business_type: "other" }), false);
+  assert.equal(canToggleBusinessVerification({ business_type: "logistics" }), false);
+  // Malformed rows stay non-throwing and fall back to allowed.
+  assert.equal(canToggleBusinessVerification({}), true);
+  assert.equal(canToggleBusinessVerification(null), true);
 });

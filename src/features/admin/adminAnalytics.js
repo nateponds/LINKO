@@ -36,6 +36,22 @@ const BUSINESS_TYPES = new Set([
   "logistics",
 ]);
 
+// Select options for the Businesses Type filter (issue #85), derived from the
+// same allowlist readBusinessFilters enforces so the control, the deep links,
+// and the API filter can never drift.
+export const BUSINESS_TYPE_OPTIONS = [...BUSINESS_TYPES].map((value) => ({
+  value,
+  label: businessTypeLabel(value),
+}));
+
+// Business types that never sell on the marketplace, so verification (a
+// marketplace trust signal) is meaningless for them (issue #85).
+const NON_MARKETPLACE_BUSINESS_TYPES = new Set(["other", "logistics"]);
+
+export function canToggleBusinessVerification(business) {
+  return !NON_MARKETPLACE_BUSINESS_TYPES.has(business?.business_type);
+}
+
 function toCount(value) {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : 0;

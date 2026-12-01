@@ -49,7 +49,7 @@ unique ID tie-breaker.
 
 | Endpoint | Supported filters and `q` fields | Stable ordering |
 | --- | --- | --- |
-| `GET /api/admin/users` | `page`, `limit`, `q`; `q` matches user full name, email, membership business name, or membership role. | `created_at DESC, user_id DESC` |
+| `GET /api/admin/users` | `page`, `limit`, `q`; `q` matches user full name, email, membership business name, or membership role. Optional `is_active=true\|false` account-status filter. | `created_at DESC, user_id DESC` |
 | `GET /api/admin/businesses` | `page`, `limit`, `q`; `q` matches business name/type or a member's full name/email. Drilldown filters: `type` (a known business type), `is_verified=true\|false`, `from`/`to` (YYYY-MM-DD Manila calendar dates over `businesses.created_at`; `from` must not be later than `to`). Count and page queries always apply identical conditions. | `created_at DESC, business_id DESC` |
 
 ```http
@@ -916,6 +916,8 @@ This is a paginated list; the legacy array below illustrates an individual item
 only. Use the controlling pagination contract for the response envelope.
 
 All users with aggregated business memberships, newest first.
+
+Optional filter: `is_active=true|false` on the account status. Missing means no filter; a repeated `is_active` or a value other than `true`/`false` returns `400`.
 
 ```json
 [
