@@ -1789,6 +1789,55 @@ test("PUT /api/service-tiers/:id is admin-only and validates inputs (Sprint 12)"
   });
 });
 
+test("POST and DELETE /api/service-tiers are admin-only and guard in-use tiers", { skip: !hasDb }, async () => {
+  const adminCookie = await loginAs("admin@linko.test");
+  const coordinatorCookie = await loginAs("logistics@linko.test");
+  const json = (cookie, method, body) => ({
+    method,
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const payload = {
+    tier_name: "Test Tier Create",
+    base_fee: 70,
+    base_rate_per_kg: 15,
+    rate_per_km: 2.5,
+    estimated_days: 3,
+  };
+
+  const forbiddenCreate = await request("/api/service-tiers", json(coordinatorCookie, "POST", payload));
+  assert.equal(forbiddenCreate.status, 403);
+
+  const badCreate = await request("/api/service-tiers", json(adminCookie, "POST", { ...payload, base_fee: "" }));
+  assert.equal(badCreate.status, 400);
+
+  const created = await request("/api/service-tiers", json(adminCookie, "POST", payload));
+  assert.equal(created.status, 201);
+  assert.equal(created.body.tier_name, "Test Tier Create");
+  assert.equal(created.body.rate_per_km, 2.5);
+  const newId = created.body.tier_id;
+
+  try {
+    const duplicate = await request("/api/service-tiers", json(adminCookie, "POST", payload));
+    assert.equal(duplicate.status, 409);
+
+    const forbiddenDelete = await request(`/api/service-tiers/${newId}`, json(coordinatorCookie, "DELETE"));
+    assert.equal(forbiddenDelete.status, 403);
+
+    // Seeded tier 1 has orders/parcels, so it is blocked.
+    const inUse = await request("/api/service-tiers/1", json(adminCookie, "DELETE"));
+    assert.equal(inUse.status, 409);
+
+    const deleted = await request(`/api/service-tiers/${newId}`, json(adminCookie, "DELETE"));
+    assert.equal(deleted.status, 204);
+
+    const missing = await request(`/api/service-tiers/${newId}`, json(adminCookie, "DELETE"));
+    assert.equal(missing.status, 404);
+  } finally {
+    await request(`/api/service-tiers/${newId}`, json(adminCookie, "DELETE"));
+  }
+});
+
 test("Frozen shipping_fee: editing a tier does not affect already-booked parcels", { skip: !hasDb }, async () => {
   const { createPool } = await import("./db.js");
   const pool = createPool();

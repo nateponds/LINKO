@@ -21,6 +21,35 @@ import "./LogisticsManagementPage.css";
 
 const EMPTY_COURIER = { phone_number: "", vehicle_type: "", assigned_branch_id: "" };
 const EMPTY_TIER = { tier_name: "", base_fee: "", base_rate_per_kg: "", rate_per_km: "", estimated_days: "" };
+const NEW_TIER = "new";
+
+function isBlank(value) {
+  return String(value ?? "").trim() === "";
+}
+
+function tierProblem(form) {
+  if (!trimmed(form.tier_name)) return "Tier name is required.";
+  const fees = [form.base_fee, form.base_rate_per_kg, form.rate_per_km];
+  if (fees.some(isBlank) || isBlank(form.estimated_days)) return "Fill in every price and the estimated days.";
+  if (fees.some((value) => Number.isNaN(Number(value)) || Number(value) < 0)) return "Prices cannot be negative.";
+  const days = Number(form.estimated_days);
+  if (!Number.isInteger(days) || days < 1) return "Estimated days must be a whole number of at least 1.";
+  return null;
+}
+
+function tierPayload(form) {
+  return {
+    tier_name: trimmed(form.tier_name),
+    base_fee: Number(form.base_fee),
+    base_rate_per_kg: Number(form.base_rate_per_kg),
+    rate_per_km: Number(form.rate_per_km),
+    estimated_days: Number(form.estimated_days),
+  };
+}
+
+function formatPeso(value) {
+  return `₱${Number(value).toFixed(2)}`;
+}
 
 function trimmed(value) {
   return String(value ?? "").trim();
@@ -129,8 +158,9 @@ export default function LogisticsManagementPage() {
   const [editingTierId, setEditingTierId] = useState(null);
   const [editForm, setEditForm] = useState(EMPTY_TIER);
   const [submittingTier, setSubmittingTier] = useState(false);
-  const [tierSaved, setTierSaved] = useState(false);
-  const tierCardRefs = useRef({});
+  const [tierNotice, setTierNotice] = useState(null);
+  const [tierListError, setTierListError] = useState(null);
+  const tierRowRefs = useRef({});
   const estimatedDaysHintId = useId();
   const [confirm, setConfirm] = useState(null);
 
@@ -138,10 +168,10 @@ export default function LogisticsManagementPage() {
   useClampListPage(couriersList, couriersResource.pagination);
 
   useEffect(() => {
-    if (!tierSaved) return undefined;
-    const timer = window.setTimeout(() => setTierSaved(false), 4000);
+    if (!tierNotice) return undefined;
+    const timer = window.setTimeout(() => setTierNotice(null), 4000);
     return () => window.clearTimeout(timer);
-  }, [tierSaved]);
+  }, [tierNotice]);
 
   function reportBranchError(scope, message) {
     setBranchError(message);
@@ -406,6 +436,7 @@ export default function LogisticsManagementPage() {
 
   function startEditingTier(tier) {
     setTierFormError(null);
+    setTierListError(null);
     setEditingTierId(tier.tier_id);
     setEditForm({
       tier_name: tier.tier_name,
@@ -416,41 +447,38 @@ export default function LogisticsManagementPage() {
     });
   }
 
-  async function handleEditTierSubmit(event) {
+  function startAddingTier() {
+    setTierFormError(null);
+    setTierListError(null);
+    setEditingTierId(NEW_TIER);
+    setEditForm(EMPTY_TIER);
+  }
+
+  function cancelTierForm() {
+    setEditingTierId(null);
+    setTierFormError(null);
+  }
+
+  async function handleTierSubmit(event) {
     event.preventDefault();
+    const problem = tierProblem(editForm);
+    if (problem) {
+      setTierFormError(problem);
+      return;
+    }
     setSubmittingTier(true);
     setTierFormError(null);
-    const baseFee = Number(editForm.base_fee);
-    const baseRate = Number(editForm.base_rate_per_kg);
-    const rateKm = Number(editForm.rate_per_km);
-    const estDays = Number(editForm.estimated_days);
-    if (!editForm.tier_name.trim()) {
-      setTierFormError("Tier name is required.");
-      setSubmittingTier(false);
-      return;
-    }
-    if (baseFee < 0 || baseRate < 0 || rateKm < 0) {
-      setTierFormError("Numeric fields cannot be negative.");
-      setSubmittingTier(false);
-      return;
-    }
-    if (estDays < 1) {
-      setTierFormError("Estimated days must be at least 1.");
-      setSubmittingTier(false);
-      return;
-    }
+    const isNew = editingTierId === NEW_TIER;
     try {
-      const tierId = editingTierId;
-      await apiSend(`/api/service-tiers/${tierId}`, {
-        method: "PUT",
-        body: { tier_name: editForm.tier_name, base_fee: baseFee, base_rate_per_kg: baseRate, rate_per_km: rateKm, estimated_days: estDays },
+      const saved = await apiSend(isNew ? "/api/service-tiers" : `/api/service-tiers/${editingTierId}`, {
+        method: isNew ? "POST" : "PUT",
+        body: tierPayload(editForm),
       });
       setEditingTierId(null);
-      setTierSaved(true);
-      // The tier card (li) persists across the editor swap, so focus it right
-      // away - no pending-focus state that could leak into a later list change.
-      tierCardRefs.current[tierId]?.focus();
-      void reloadTiers();
+      setTierNotice(isNew ? "Service tier added." : "Service tier saved.");
+      await reloadTiers();
+      // Focus the saved row so keyboard users land where they were working.
+      tierRowRefs.current[saved?.tier_id]?.focus();
     } catch (error) {
       setTierFormError(error.message);
     } finally {
@@ -458,6 +486,69 @@ export default function LogisticsManagementPage() {
     }
   }
 
+  async function handleDeleteTier(tier) {
+    setTierListError(null);
+    try {
+      await apiSend(`/api/service-tiers/${tier.tier_id}`, { method: "DELETE" });
+      if (editingTierId === tier.tier_id) setEditingTierId(null);
+      setTierNotice("Service tier deleted.");
+    } catch (error) {
+      // 409: the tier is used by orders or parcels, or it is the last one.
+      setTierListError(error.message);
+    }
+    void reloadTiers();
+  }
+
+  function requestDeleteTier(tier) {
+    setConfirm({
+      title: "Delete service tier?",
+      message: `Delete ${tier.tier_name}? Buyers will no longer be able to pick it at checkout. Tiers already used by orders or parcels cannot be deleted.`,
+      confirmLabel: "Delete tier",
+      onConfirm: () => { void handleDeleteTier(tier); },
+    });
+  }
+
+  function renderTierForm() {
+    const isNew = editingTierId === NEW_TIER;
+    return (
+      <form className="logistics-edit-form management-tier-form" onSubmit={handleTierSubmit} noValidate>
+        <p className="management-editing-label">{isNew ? "New service tier" : "Editing this service tier"}</p>
+        <div className="management-tier-fields">
+          <label className="management-field">
+            <span className="management-field-label">Tier name</span>
+            <input required maxLength={50} value={editForm.tier_name} onChange={(event) => setEditForm({ ...editForm, tier_name: event.target.value })} />
+          </label>
+          <label className="management-field">
+            <span className="management-field-label">Base fee (₱)</span>
+            <input type="number" min="0" step="0.01" required value={editForm.base_fee} onChange={(event) => setEditForm({ ...editForm, base_fee: event.target.value })} />
+          </label>
+          <label className="management-field">
+            <span className="management-field-label">Rate per kg (₱)</span>
+            <input type="number" min="0" step="0.01" required value={editForm.base_rate_per_kg} onChange={(event) => setEditForm({ ...editForm, base_rate_per_kg: event.target.value })} />
+          </label>
+          <label className="management-field">
+            <span className="management-field-label">Rate per km (₱)</span>
+            <input type="number" min="0" step="0.01" required value={editForm.rate_per_km} onChange={(event) => setEditForm({ ...editForm, rate_per_km: event.target.value })} />
+          </label>
+          <div className="management-field">
+            <label>
+              <span className="management-field-label">Estimated days</span>
+              <input type="number" min="1" step="1" required value={editForm.estimated_days} aria-describedby={String(editForm.estimated_days).trim() !== "" ? estimatedDaysHintId : undefined} onChange={(event) => setEditForm({ ...editForm, estimated_days: event.target.value })} />
+            </label>
+            {String(editForm.estimated_days).trim() !== "" ? <span className="management-field-hint" id={estimatedDaysHintId}>{formatEstimatedDays(editForm.estimated_days)}</span> : null}
+          </div>
+        </div>
+        {tierFormError ? <p className="logistics-form-error" role="alert">{tierFormError}</p> : null}
+        <div className="management-tier-form-actions">
+          <Button type="submit" variant="primary" size="sm" disabled={submittingTier}>{submittingTier ? "Saving…" : isNew ? "Add tier" : "Save"}</Button>
+          <Button type="button" variant="outline" size="sm" disabled={submittingTier} onClick={cancelTierForm}>Cancel</Button>
+        </div>
+      </form>
+    );
+  }
+
+  const canManageTiers = hasAnyRole(ACTION_ACCESS.manageServiceTiers);
+  const tierColumnCount = canManageTiers ? 6 : 5;
   const branchesPagination = branchesResource.pagination ?? { page: branchesList.page, limit: branchesList.limit, total_items: 0, total_pages: 0 };
   const couriersPagination = couriersResource.pagination ?? { page: couriersList.page, limit: couriersList.limit, total_items: 0, total_pages: 0 };
 
@@ -580,74 +671,56 @@ export default function LogisticsManagementPage() {
           </section>
 
           <section className="management-section management-tiers">
-            <h2>Service Tiers</h2>
-            {tierSaved ? <AlertBanner variant="success" role="status">Service tier saved.</AlertBanner> : null}
+            <div className="management-section-head">
+              <h2>Service Tiers</h2>
+              {canManageTiers && editingTierId !== NEW_TIER ? (
+                <Button type="button" variant="outline" size="sm" onClick={startAddingTier}><Plus size={16} /> Add tier</Button>
+              ) : null}
+            </div>
+            {tierNotice ? <AlertBanner variant="success" role="status">{tierNotice}</AlertBanner> : null}
+            {tierListError ? <p className="logistics-form-error" role="alert">{tierListError}</p> : null}
+            {editingTierId === NEW_TIER ? <div className="management-tier-new">{renderTierForm()}</div> : null}
             {tiersLoading && serviceTiers.length === 0 ? <ListRowsSkeleton rows={3} label="Loading service tiers" /> : (
               <>
                 {tierLoadError ? <LogisticsNotice message="Could not load service tiers." error={tierLoadError} onRetry={reloadTiers} /> : null}
                 {serviceTiers.length === 0 && !tierLoadError ? <LogisticsNotice message="No service tiers yet." /> : serviceTiers.length > 0 ? (
-              <ul className="logistics-list management-tier-list">
-                {serviceTiers.map((tier) => (
-                  <li
-                    key={tier.tier_id}
-                    ref={(el) => { tierCardRefs.current[tier.tier_id] = el; }}
-                    tabIndex={-1}
-                    className={`logistics-list-row management-row${editingTierId === tier.tier_id ? " is-editing" : ""}`}
-                    aria-current={editingTierId === tier.tier_id ? "true" : undefined}
-                  >
-                    {editingTierId === tier.tier_id ? (
-                      <form className="logistics-edit-form" onSubmit={handleEditTierSubmit} noValidate>
-                        <p className="management-editing-label">Editing this service tier</p>
-                        <label className="management-field">
-                          <span className="management-field-label">Tier name</span>
-                          <input required value={editForm.tier_name} onChange={(event) => setEditForm({ ...editForm, tier_name: event.target.value })} />
-                        </label>
-                        <div className="management-coordinate-grid">
-                          <label className="management-field">
-                            <span className="management-field-label">Base fee (₱)</span>
-                            <input type="number" step="0.01" required value={editForm.base_fee} onChange={(event) => setEditForm({ ...editForm, base_fee: event.target.value })} />
-                          </label>
-                          <label className="management-field">
-                            <span className="management-field-label">Rate per kg (₱)</span>
-                            <input type="number" step="0.01" required value={editForm.base_rate_per_kg} onChange={(event) => setEditForm({ ...editForm, base_rate_per_kg: event.target.value })} />
-                          </label>
-                          <label className="management-field">
-                            <span className="management-field-label">Rate per km (₱)</span>
-                            <input type="number" step="0.01" required value={editForm.rate_per_km} onChange={(event) => setEditForm({ ...editForm, rate_per_km: event.target.value })} />
-                          </label>
-                          <div className="management-field">
-                            <label>
-                              <span className="management-field-label">Estimated days</span>
-                              <input type="number" required value={editForm.estimated_days} aria-describedby={String(editForm.estimated_days).trim() !== "" ? estimatedDaysHintId : undefined} onChange={(event) => setEditForm({ ...editForm, estimated_days: event.target.value })} />
-                            </label>
-                            {String(editForm.estimated_days).trim() !== "" ? <span className="management-field-hint" id={estimatedDaysHintId}>{formatEstimatedDays(editForm.estimated_days)}</span> : null}
-                          </div>
-                        </div>
-                        {tierFormError ? <p className="logistics-form-error" role="alert">{tierFormError}</p> : null}
-                        <div className="logistics-edit-actions">
-                          <button type="submit" className="logistics-save-btn" disabled={submittingTier} aria-label="Save service tier"><Check size={16} /></button>
-                          <button type="button" className="logistics-edit-btn" disabled={submittingTier} onClick={() => { setEditingTierId(null); setTierFormError(null); }} aria-label="Cancel editing service tier"><X size={16} /></button>
-                        </div>
-                      </form>
-                    ) : (
-                      <>
-                        <div>
-                          <strong>{tier.tier_name}</strong>
-                          <div className="management-tier-details">
-                            <span>Base fee: ₱{Number(tier.base_fee).toFixed(2)}</span>
-                            <span>Rate / kg: ₱{Number(tier.base_rate_per_kg).toFixed(2)}</span>
-                            <span>Rate / km: ₱{Number(tier.rate_per_km).toFixed(2)}</span>
-                            <span>Estimated: {formatEstimatedDays(tier.estimated_days)}</span>
-                          </div>
-                        </div>
-                        {hasAnyRole(ACTION_ACCESS.editServiceTier) ? (
-                          <button type="button" className="logistics-edit-btn" onClick={() => startEditingTier(tier)} aria-label={`Edit ${tier.tier_name}`}><Pencil size={16} /></button>
-                        ) : null}
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                  <div className="table-card management-tier-table">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Tier</th>
+                          <th scope="col">Base fee</th>
+                          <th scope="col">Per kg</th>
+                          <th scope="col">Per km</th>
+                          <th scope="col">Estimated</th>
+                          {canManageTiers ? <th scope="col" className="management-tier-actions">Actions</th> : null}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {serviceTiers.map((tier) => (
+                          editingTierId === tier.tier_id ? (
+                            <tr key={tier.tier_id} className="is-editing" aria-current="true">
+                              <td colSpan={tierColumnCount}>{renderTierForm()}</td>
+                            </tr>
+                          ) : (
+                            <tr key={tier.tier_id} ref={(el) => { tierRowRefs.current[tier.tier_id] = el; }} tabIndex={-1}>
+                              <th scope="row">{tier.tier_name}</th>
+                              <td>{formatPeso(tier.base_fee)}</td>
+                              <td>{formatPeso(tier.base_rate_per_kg)}</td>
+                              <td>{formatPeso(tier.rate_per_km)}</td>
+                              <td>{formatEstimatedDays(tier.estimated_days)}</td>
+                              {canManageTiers ? (
+                                <td className="management-tier-actions">
+                                  <button type="button" className="logistics-edit-btn" onClick={() => startEditingTier(tier)} aria-label={`Edit ${tier.tier_name}`}><Pencil size={16} /></button>
+                                  <button type="button" className="logistics-delete-btn" onClick={() => requestDeleteTier(tier)} aria-label={`Delete ${tier.tier_name}`}><Trash2 size={16} /></button>
+                                </td>
+                              ) : null}
+                            </tr>
+                          )
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 ) : null}
               </>
             )}

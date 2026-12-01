@@ -1161,17 +1161,9 @@
   .logistics-form-card {
     background: white;
     padding: 1.5rem;
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
-    border-left: 4px solid var(--color-primary);
-    border-bottom: 4px solid var(--color-accent);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border);
     margin-bottom: 1rem;
-    transition: border-color 0.2s ease;
-  }
-
-  .logistics-form-card:hover {
-    border-left-color: var(--color-primary-dark);
-    border-bottom-color: var(--color-accent-dark);
   }
 
   .logistics-form-card form {
@@ -1244,18 +1236,14 @@
 
   .logistics-list li {
     background: white;
-    padding: 1.2rem;
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
-    border-left: 4px solid var(--color-primary);
-    border-bottom: 4px solid var(--color-accent);
-    transition: background-color 0.2s ease, border-color 0.2s ease;
+    padding: 1rem 1.2rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border);
+    transition: background-color 0.2s ease;
   }
 
   .logistics-list li:hover {
     background-color: #f8fafc;
-    border-left-color: var(--color-primary-dark);
-    border-bottom-color: var(--color-accent-dark);
   }
 
   .logistics-list small {

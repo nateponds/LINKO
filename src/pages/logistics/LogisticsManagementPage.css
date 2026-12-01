@@ -15,13 +15,23 @@
   .management-field { display: grid; gap: .3rem; font-size: .85rem; }
   .management-field-label { font-weight: 600; }
   .management-field-hint { margin: 0; color: var(--color-muted); font-size: .8rem; }
-  .management-tier-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 1rem; }
-  .management-tier-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem .8rem; margin-top: .8rem; color: var(--color-muted); font-size: .85rem; }
+  .management-section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+  .management-section-head h2 { margin: 0; }
+  .management-tier-table .data-table th[scope="row"] { color: var(--color-text); font-size: .9rem; font-weight: 600; background: none; text-align: left; }
+  .management-tier-table .data-table td { font-variant-numeric: tabular-nums; }
+  .management-tier-table .management-tier-actions { width: 1%; text-align: right; }
+  .management-tier-table td.management-tier-actions { padding-top: 4px; padding-bottom: 4px; }
+  .management-tier-table tr[tabindex="-1"]:focus-visible { outline: 3px solid var(--color-accent); outline-offset: -3px; }
+  .management-tier-table tr.is-editing td { white-space: normal; background: var(--color-primary-soft); }
+  .management-tier-new { margin-bottom: 1rem; padding: 1rem 1.2rem; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: white; }
+  .management-tier-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: .75rem; }
+  .management-tier-fields input { width: 100%; box-sizing: border-box; padding: .55rem .65rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); font: inherit; background: white; }
+  .management-tier-form-actions { display: flex; gap: .5rem; margin-top: .85rem; }
   .logistics-edit-form { width: 100%; }
   .logistics-action-btn { border: 0; background: none; color: var(--color-primary); cursor: pointer; font: inherit; font-weight: 600; min-width: 24px; min-height: 24px; padding: 2px; }
   .management-clear-pin { justify-self: start; }
   .management-availability input[type="checkbox"] { width: 24px; height: 24px; margin: 0; }
-  .management-row.is-editing { background: var(--color-primary-soft); border-left-color: var(--color-primary-dark); }
+  .management-row.is-editing { background: var(--color-primary-soft); }
   .management-editing-label, .management-active-note { margin: 0 0 .65rem; color: var(--color-primary-dark); font-size: .85rem; font-weight: 700; }
   .management-active-note { text-align: center; }
   .logistics-edit-form .logistics-form-error { margin-top: .35rem; }
@@ -37,5 +47,5 @@
     justify-content: center;
   }
 
-  @media (max-width: 700px) { .management-coordinate-grid, .management-tier-details { grid-template-columns: 1fr; } }
+  @media (max-width: 700px) { .management-coordinate-grid { grid-template-columns: 1fr; } }
 }

@@ -789,6 +789,16 @@ Roles: `platform_admin` (edit existing tier pricing and SLAs).
 { "tier_id": 1, "tier_name": "Standard Edit", "base_fee": 50, "base_rate_per_kg": 25, "rate_per_km": 3, "estimated_days": 4 }
 ```
 
+Duplicate `tier_name` returns `409`.
+
+### 3.4.2 `POST /api/service-tiers`
+
+Roles: `platform_admin`. Same request body and validation as `PUT`. Returns `201` with the new tier in the GET shape. Duplicate `tier_name` returns `409`.
+
+### 3.4.3 `DELETE /api/service-tiers/:id`
+
+Roles: `platform_admin`. Returns `204`. Returns `409` when any order or parcel uses the tier, or when it is the last remaining tier; `404` when it does not exist.
+
 
 ### 3.5 (removed)
 
