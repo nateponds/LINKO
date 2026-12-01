@@ -355,8 +355,8 @@ export default function AdminDashboardPage() {
     catch (error) { setFormError(error.message); } finally { setCreating(false); }
   }
 
-  const usersPagination = usersResource.pagination ?? { page: usersList.page, limit: usersList.limit, total_items: 0, total_pages: 0 };
-  const businessesPagination = businessesResource.pagination ?? { page: businessesList.page, limit: businessesList.limit, total_items: 0, total_pages: 0 };
+  const usersPagination = usersResource.pagination ?? usersResource.staleData?.pagination ?? { page: usersList.page, limit: usersList.limit, total_items: 0, total_pages: 0 };
+  const businessesPagination = businessesResource.pagination ?? businessesResource.staleData?.pagination ?? { page: businessesList.page, limit: businessesList.limit, total_items: 0, total_pages: 0 };
 
   let returnRateLabel = "Return rate (%)";
   if (outcomes.loading) {

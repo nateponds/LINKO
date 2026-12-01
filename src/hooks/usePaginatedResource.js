@@ -39,6 +39,9 @@ export function usePaginatedResource(path, { enabled = Boolean(path), request = 
     loading: enabled && !isCurrent,
     items: data?.items ?? [],
     pagination: data?.pagination ?? null,
+    // Last loaded page (may be stale while the next one loads). For display
+    // only, so lists and their page buttons stay put between pages.
+    staleData: enabled ? state.data : null,
     reload: useCallback(() => setReloadVersion((version) => version + 1), []),
   };
 }

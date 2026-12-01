@@ -118,11 +118,11 @@ export default function InventoryExpiry({ product, onClose, businessId, revision
       {error && <AlertBanner variant="error" action={<Button variant="outline" size="sm" onClick={reload}>Try again</Button>}>Could not load expiry dates.</AlertBanner>}
       {saveError && <p role="alert">{saveError}</p>}
       <div aria-busy={loading}>
-        {loading && <p role="status">Loading batches…</p>}
-        {!loading && !error && result?.items.length === 0 && (
+        {loading && !result && <p role="status">Loading batches…</p>}
+        {!error && result?.items.length === 0 && (
           <p>{status ? "No batches match this status." : "No expiry batches recorded."}</p>
         )}
-        {!loading && !error && result?.items.length > 0 && <ul className="expiry-list">
+        {!error && result?.items.length > 0 && <ul className="expiry-list">
           {result.items.map((batch) => <li key={batch.batch_id}>
             <div>
               <strong>{batch.product_name} — {batch.batch_number}</strong>
