@@ -8,6 +8,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { ACTION_ACCESS } from "../../auth/roleAccess";
 import PaginationControls from "../../components/ui/PaginationControls";
 import SearchField from "../../components/ui/SearchField";
+import DeliveryPerformance from "../../features/logistics/DeliveryPerformance";
 import { useListUrlState } from "../../hooks/useListUrlState";
 import { usePaginatedResource } from "../../hooks/usePaginatedResource";
 import { DEFAULT_LIMIT } from "../../lib/pagination";
@@ -62,6 +63,7 @@ export default function LogisticsPage() {
   const searchParams = new URLSearchParams(location.search);
   const statusFilter = searchParams.get("status") || "All";
   const stuckFilter = searchParams.get("stuck") === "true";
+  const overdueFilter = searchParams.get("overdue") === "true";
   const requestedAssignment = searchParams.get("assignment");
   const assignmentFilter = ["available", "active", "completed"].includes(requestedAssignment) ? requestedAssignment : "";
   // "Stuck" is a staleness filter (?stuck=true), not a tracking status, but
@@ -79,10 +81,18 @@ export default function LogisticsPage() {
   if (assignmentFilter) query.set("assignment", assignmentFilter);
   if (agingFilter) query.set("aging", "true");
   if (stuckFilter) query.set("stuck", "true");
+  if (overdueFilter) query.set("overdue", "true");
   if (courierIdFilter) query.set("courier_id", courierIdFilter);
   const resource = useParcelPage(`/api/parcels?${query.toString()}`);
   const canAssign = hasAnyRole(ACTION_ACCESS.assignParcel);
-  const [decisionState, setDecisionState] = useState({ unassignedCount: null, agingCount: null, stuckCount: null, error: null, loading: true });
+  const [decisionState, setDecisionState] = useState({
+    unassignedCount: null,
+    agingCount: null,
+    stuckCount: null,
+    deliveryPerformance: null,
+    error: null,
+    loading: true,
+  });
   const [decisionReload, setDecisionReload] = useState(0);
   const [courierPage, setCourierPage] = useState(1);
   const [courierLimit, setCourierLimit] = useState(DEFAULT_LIMIT);
@@ -99,11 +109,12 @@ export default function LogisticsPage() {
   }
   const statusFilterDetailsRef = useRef(null);
   function clearParcelFilters() {
-    window.clearTimeout(searchTimerRef.current);
-    list.update({ q: "", filters: { status: "", assignment: "", aging: "", stuck: "", courier_id: "" } });
+    resetSearchDraft();
+    list.update({ q: "", filters: { status: "", assignment: "", aging: "", stuck: "", overdue: "", courier_id: "" } });
   }
 
-  const hasParcelFilters = Boolean(list.q || statusFilter !== "All" || assignmentFilter || agingFilter || stuckFilter || courierIdFilter);
+  const hasOtherParcelFilters = Boolean(list.q || statusFilter !== "All" || assignmentFilter || agingFilter || stuckFilter || courierIdFilter);
+  const hasParcelFilters = hasOtherParcelFilters || overdueFilter;
   const selectedCourier = courierResource.items.find((courier) => String(courier.courier_id) === selectedCourierId) ?? null;
   const activeCourier = courierResource.items.find((courier) => String(courier.courier_id) === courierIdFilter) ?? null;
 
@@ -112,15 +123,16 @@ export default function LogisticsPage() {
 
     const controller = new AbortController();
     apiGet("/api/logistics/decisions", { signal: controller.signal })
-      .then((data) => setDecisionState({
+      .then((data) => !controller.signal.aborted && setDecisionState({
         unassignedCount: data.unassignedParcels ?? 0,
         agingCount: data.agingPendingParcels ?? 0,
         stuckCount: data.stuckParcels ?? 0,
+        deliveryPerformance: data.deliveryPerformance,
         error: null,
         loading: false,
       }))
       .catch((error) => {
-        if (error?.name !== "AbortError") {
+        if (!controller.signal.aborted && error?.name !== "AbortError") {
           setDecisionState((previous) => ({ ...previous, error, loading: false }));
         }
       });
@@ -148,6 +160,11 @@ export default function LogisticsPage() {
     searchTimerRef.current = window.setTimeout(() => list.setQuery(nextQuery), 300);
   }
 
+  function resetSearchDraft() {
+    window.clearTimeout(searchTimerRef.current);
+    setSearchDraft({ query: list.q, value: "" });
+  }
+
   return (
     <AppLayout>
       <div className="logistics-page parcel-list-page">
@@ -162,6 +179,13 @@ export default function LogisticsPage() {
             </Link>
           )}
         </div>
+        {canAssign && decisionState.deliveryPerformance && (
+          <DeliveryPerformance
+            metrics={decisionState.deliveryPerformance}
+            overdueOnly={overdueFilter && !hasOtherParcelFilters}
+            onViewOverdue={resetSearchDraft}
+          />
+        )}
         {canAssign && (
           <section className="logistics-summary-area" aria-label="Time-sensitive parcel workloads" aria-busy={decisionState.loading}>
             <div className="logistics-summary-grid">
@@ -177,7 +201,7 @@ export default function LogisticsPage() {
                 <Link
                   className="logistics-summary-action"
                   to="/logistics?assignment=available"
-                  aria-current={assignmentFilter === "available" && statusFilter === "All" && !agingFilter && !courierIdFilter && !list.q ? "true" : undefined}
+                  aria-current={assignmentFilter === "available" && statusFilter === "All" && !agingFilter && !overdueFilter && !courierIdFilter && !list.q ? "true" : undefined}
                 >
                   View unassigned parcels
                 </Link>
@@ -195,7 +219,7 @@ export default function LogisticsPage() {
                 <Link
                   className="logistics-summary-action"
                   to="/logistics?status=Order%20Created&aging=true"
-                  aria-current={statusFilter === "Order Created" && agingFilter && !assignmentFilter && !courierIdFilter && !list.q ? "true" : undefined}
+                  aria-current={statusFilter === "Order Created" && agingFilter && !assignmentFilter && !overdueFilter && !courierIdFilter && !list.q ? "true" : undefined}
                 >
                   View pending parcels
                 </Link>
@@ -213,7 +237,7 @@ export default function LogisticsPage() {
                 <Link
                   className="logistics-summary-action"
                   to="/logistics?stuck=true"
-                  aria-current={stuckFilter && statusFilter === "All" && !assignmentFilter && !courierIdFilter && !list.q ? "true" : undefined}
+                  aria-current={stuckFilter && statusFilter === "All" && !assignmentFilter && !overdueFilter && !courierIdFilter && !list.q ? "true" : undefined}
                 >
                   View stuck parcels
                 </Link>
@@ -278,7 +302,7 @@ export default function LogisticsPage() {
             </div>
             {decisionState.error && (
               <p className="logistics-summary-error" role="alert">
-                Could not load workload counts. <Button variant="outline" size="sm" onClick={() => {
+                Could not load logistics metrics. <Button variant="outline" size="sm" onClick={() => {
                   setDecisionState((previous) => ({ ...previous, error: null, loading: true }));
                   setDecisionReload((version) => version + 1);
                 }}>Try again</Button>
@@ -352,8 +376,13 @@ export default function LogisticsPage() {
             </button>
           )}
         </div>
-        {(assignmentFilter || agingFilter || stuckFilter || courierIdFilter) && (
+        {(assignmentFilter || agingFilter || stuckFilter || overdueFilter || courierIdFilter) && (
           <div className="parcel-active-filters" aria-label="Active parcel filters">
+            {overdueFilter && (
+              <span className="parcel-active-filter">
+                <strong>Overdue in flight</strong>
+              </span>
+            )}
             {assignmentFilter && (
               <span className="parcel-active-filter">
                 Assignment: <strong>{assignmentFilter === "available" ? "Unassigned parcels" : assignmentFilter === "active" ? "Active parcels" : "Completed parcels"}</strong>

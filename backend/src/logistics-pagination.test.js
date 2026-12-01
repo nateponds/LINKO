@@ -66,9 +66,16 @@ test("parcel pagination rejects invalid or repeated logistics filters", () => {
     { assignment: "queued" },
     { status: ["Picked Up", "Delivered"] },
     { assignment: ["active", "completed"] },
+    { overdue: "yes" },
+    { overdue: ["true", "false"] },
   ]) {
     assert.throws(() => parseParcelListQuery(query), { statusCode: 400 });
   }
+});
+
+test("parcel list parses the overdue flag", () => {
+  assert.equal(parseParcelListQuery({ overdue: "true" }).overdue, true);
+  assert.equal(parseParcelListQuery({ overdue: "false" }).overdue, false);
 });
 
 test("parcel list parses courier and aging filters", () => {
