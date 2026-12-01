@@ -282,6 +282,90 @@ test("logistics decision counts follow unassigned, aging, and active-load rows",
   }
 });
 
+test("delivery metrics use scan dates and the overdue filter returns the counted parcels", { skip: !hasDb }, async () => {
+  const headers = { Cookie: await loginAs("logistics@linko.test") };
+  const { createPool } = await import("./db.js");
+  const pool = createPool();
+  const prefix = `SLA-${Date.now()}-`;
+  const parcelIds = [];
+
+  try {
+    const before = await request("/api/logistics/decisions", { headers });
+    assert.equal(before.status, 200);
+    const baseline = before.body.deliveryPerformance;
+    assert.equal(baseline.periodDays, 30);
+
+    // Offsets are relative to Manila today. A 00:30 local scan exercises the
+    // date boundary against UTC, where the same scan occurs the day before.
+    const fixtures = [
+      { status: "Delivered", scanDays: -29, etaDays: -29 },
+      { status: "Delivered", scanDays: -2, etaDays: -3 },
+      { status: "Delivered", scanDays: -2, etaDays: null },
+      { status: "Delivered", scanDays: -30, etaDays: -30 },
+      { status: "Picked Up", scanDays: -32, etaDays: -31, overdue: true },
+      { status: "Delivery Failed", scanDays: -1, etaDays: -1, overdue: true },
+      { status: "Out for Return", scanDays: -1, etaDays: -1, overdue: true },
+      { status: "Out for Delivery", scanDays: -1, etaDays: 0 },
+      { status: "Out for Delivery", scanDays: -1, etaDays: null },
+      { status: "Returned", scanDays: -1, etaDays: -2 },
+      { status: "Cancelled", scanDays: -1, etaDays: -2 },
+      { status: null, scanDays: null, etaDays: -2 },
+    ];
+    const expectedOverdue = [];
+    for (const [index, fixture] of fixtures.entries()) {
+      const parcelId = `${prefix}${index}`;
+      parcelIds.push(parcelId);
+      if (fixture.overdue) expectedOverdue.push(parcelId);
+
+      await pool.query(
+        `WITH calendar AS (
+           SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date AS today
+         ),
+         fixture_parcel AS (
+           INSERT INTO parcels (
+             parcel_id, sender_id, receiver_id, tier_id, origin_address_id,
+             destination_address_id, weight_kg, estimated_delivery_date
+           )
+           SELECT $1, sender_id, receiver_id, tier_id, origin_address_id,
+                  destination_address_id, weight_kg, today + $2::int
+             FROM parcels CROSS JOIN calendar
+            WHERE parcel_id = 'LKO-00000001'
+           RETURNING parcel_id
+         )
+         INSERT INTO tracking_logs (parcel_id, status_update, scanned_at)
+         SELECT parcel_id, $3::text, (today + $4::int + TIME '00:30') AT TIME ZONE 'Asia/Manila'
+           FROM fixture_parcel CROSS JOIN calendar
+          WHERE $3::text IS NOT NULL`,
+        [parcelId, fixture.etaDays, fixture.status, fixture.scanDays],
+      );
+    }
+
+    const [after, overdueList, fixtureList] = await Promise.all([
+      request("/api/logistics/decisions", { headers }),
+      request("/api/parcels?overdue=true&limit=10", { headers }),
+      request(`/api/parcels?overdue=true&q=${prefix}`, { headers }),
+    ]);
+    assert.equal(after.status, 200);
+    assert.equal(overdueList.status, 200);
+    assert.equal(fixtureList.status, 200);
+    assert.deepEqual(after.body.deliveryPerformance, {
+      periodDays: 30,
+      completedDeliveries: baseline.completedDeliveries + 3,
+      completedWithEta: baseline.completedWithEta + 2,
+      completedOnTime: baseline.completedOnTime + 1,
+      overdueInFlight: baseline.overdueInFlight + expectedOverdue.length,
+    });
+    assert.equal(overdueList.body.pagination.total_items, after.body.deliveryPerformance.overdueInFlight);
+    assert.deepEqual(
+      fixtureList.body.items.map((parcel) => parcel.parcel_id).sort(),
+      expectedOverdue.sort(),
+    );
+  } finally {
+    await pool.query("DELETE FROM parcels WHERE parcel_id = ANY($1::text[])", [parcelIds]);
+    await pool.end();
+  }
+});
+
 test("admin parcel outcomes require an admin and validate the period", { skip: !hasDb }, async () => {
   const unauthenticated = await request("/api/admin/parcel-outcomes");
   assert.equal(unauthenticated.status, 401);

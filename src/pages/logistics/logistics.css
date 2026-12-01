@@ -650,6 +650,80 @@
     margin-bottom: 18px;
   }
 
+  .logistics-delivery-performance {
+    margin-bottom: 18px;
+    padding: 16px 20px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-white);
+  }
+
+  .logistics-delivery-performance h2 {
+    margin: 0;
+    color: var(--color-primary-dark);
+    font-size: 1rem;
+  }
+
+  .logistics-delivery-performance p {
+    margin: 4px 0 0;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+  }
+
+  .logistics-delivery-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 14px 0;
+  }
+
+  .logistics-delivery-metrics > div {
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: var(--color-card);
+  }
+
+  .logistics-delivery-metrics dt {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .logistics-delivery-metrics dd {
+    margin: 4px 0 0;
+    font-size: 0.875rem;
+  }
+
+  .logistics-delivery-metrics strong {
+    margin-right: 8px;
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .logistics-overdue-link {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    min-height: 44px;
+    color: var(--color-primary-dark);
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
+  .logistics-overdue-link[aria-current="true"] {
+    text-decoration-thickness: 2px;
+  }
+
+  @media (max-width: 600px) {
+    .logistics-delivery-performance {
+      padding: 14px;
+    }
+
+    .logistics-delivery-metrics {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+  }
+
   .logistics-summary-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));

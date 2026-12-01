@@ -24,7 +24,6 @@ import {
   HARD_FAIL_REASONS,
   isHardFailReason,
   LATEST_PARCEL_LOG_SQL,
-  LOGISTICS_OPS_ROLES,
   PARCEL_CREATE_ROLES,
   PARCEL_READ_ROLES,
   PARCEL_TRACKING_ROLES,
@@ -35,58 +34,12 @@ import {
   redactParcelListShippingFee,
   resolveActiveCourier,
   RETURN_TRIGGER_FAILS,
-  STUCK_SCAN_DAYS,
-  STUCK_TRACKING_STATUSES,
   TERMINAL_TRACKING_STATUS_LIST,
   truncateBuyerReturnTracking,
   VALID_TRACKING_STATUSES,
 } from "./shared.js";
 
 const router = Router();
-
-// Coordinator decision counts. Couriers already get assignment facets on
-// GET /parcels; this stays off that list so the parcel workflow is unchanged.
-router.get(
-  "/logistics/decisions",
-  requireAuth,
-  requireAnyRole(LOGISTICS_OPS_ROLES),
-  async (_req, res, next) => {
-    try {
-      const { rows } = await query(
-        `SELECT COUNT(*) FILTER (
-                  WHERE (latest.status_update IS NULL
-                         OR latest.status_update <> ALL($1::text[]))
-                    AND latest.courier_id IS NULL
-                )::int AS unassigned_parcels,
-                COUNT(*) FILTER (
-                  WHERE latest.status_update = $2
-                    AND latest.scanned_at < CURRENT_TIMESTAMP - make_interval(days => $3::int)
-                )::int AS aging_pending_parcels,
-                COUNT(*) FILTER (
-                  WHERE (latest.status_update IS NULL
-                         OR latest.status_update <> ALL($1::text[]))
-                    AND latest.courier_id IS NOT NULL
-                )::int AS courier_active_load,
-                COUNT(*) FILTER (
-                  WHERE latest.status_update = ANY($4::text[])
-                    AND latest.scanned_at < CURRENT_TIMESTAMP - make_interval(days => $5::int)
-                )::int AS stuck_parcels
-           FROM parcels p
-           ${LATEST_PARCEL_LOG_SQL}`,
-        [TERMINAL_TRACKING_STATUS_LIST, "Order Created", 2, STUCK_TRACKING_STATUSES, STUCK_SCAN_DAYS],
-      );
-      const row = rows[0];
-      res.json({
-        unassignedParcels: row.unassigned_parcels,
-        agingPendingParcels: row.aging_pending_parcels,
-        courierActiveLoad: row.courier_active_load,
-        stuckParcels: row.stuck_parcels,
-      });
-    } catch (error) {
-      next(error);
-    }
-  },
-);
 
 // Buyers pass the gate only for the single-parcel read (track-my-order);
 // the list below yields nothing for a buyer-only caller and every write

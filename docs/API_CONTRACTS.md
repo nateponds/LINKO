@@ -179,7 +179,7 @@ Parcel results add:
 `courier_id` must be between 1 and 2147483647, matching the database ID column.
 
 Assignment counts are calculated after visibility and the base filters
-(`q`, `status`, `courier_id`, `aging`, and `stuck`), but before the selected
+(`q`, `status`, `courier_id`, `aging`, `stuck`, and `overdue`), but before the selected
 `assignment`. Selecting `assignment=available` therefore retains all three
 counts for the same scoped/filter-matched set. `available` has no latest courier
 and a non-terminal latest status; `active` has a latest courier and non-terminal
@@ -188,6 +188,32 @@ tracking log's `scanned_at` timestamp and the same two-day threshold as the
 logistics decisions count. `stuck=true` uses the same timestamp and threshold
 across all six in-flight statuses; the count exposed by the logistics decisions
 endpoint (`stuckParcels`) applies the identical predicate.
+
+`GET /api/parcels?overdue=true` selects parcels with a non-terminal latest
+tracking status and an estimated delivery date earlier than today in
+`Asia/Manila`. Parcels without a tracking status or ETA are excluded.
+The parameter accepts a single `true` or `false` value. It uses the same
+predicate as the overdue count on `GET /api/logistics/decisions`.
+
+`GET /api/logistics/decisions` requires a logistics coordinator or platform
+admin and includes this delivery summary alongside existing workload counts.
+
+```json
+"deliveryPerformance": {
+  "periodDays": 30,
+  "completedDeliveries": 8,
+  "completedWithEta": 6,
+  "completedOnTime": 5,
+  "overdueInFlight": 3
+}
+```
+
+Completed deliveries use the latest `Delivered` scan within the last 30
+Philippine calendar days, including today. The on-time rate divides
+`completedOnTime` by `completedWithEta`. A parcel qualifies as on time when
+its delivery date is on or before its ETA. Deliveries without an ETA still
+count toward completed volume. The overdue count is a current snapshot
+across all dates.
 
 ```http
 GET /api/parcels?assignment=available&status=Order%20Created&limit=10

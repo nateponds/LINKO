@@ -109,6 +109,7 @@ export function parseParcelListQuery(queryParams) {
   const courierIdValue = readSingletonQueryString(queryParams.courier_id, "courier_id");
   const agingValue = readSingletonQueryString(queryParams.aging, "aging");
   const stuckValue = readSingletonQueryString(queryParams.stuck, "stuck");
+  const overdueValue = readSingletonQueryString(queryParams.overdue, "overdue");
 
   if (status !== undefined && !VALID_TRACKING_STATUSES.includes(status)) {
     throw createHttpError(400, "status must be a valid tracking status");
@@ -163,11 +164,15 @@ export function parseParcelListQuery(queryParams) {
   if (stuck && aging) {
     throw createHttpError(400, "stuck=true cannot be combined with aging=true");
   }
+  if (overdueValue !== undefined && overdueValue !== "true" && overdueValue !== "false") {
+    throw createHttpError(400, "overdue must be true or false");
+  }
 
   const filters = { ...pagination, status, assignment };
   if (courierId !== undefined) filters.courierId = courierId;
   if (agingValue !== undefined) filters.aging = aging;
   if (stuckValue !== undefined) filters.stuck = stuck;
+  if (overdueValue !== undefined) filters.overdue = overdueValue === "true";
   return filters;
 }
 
@@ -339,6 +344,13 @@ export async function parcelScope(req) {
   };
 }
 
+export const MANILA_TODAY_SQL = "(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date";
+
+export function overdueInFlightClause(terminalParam) {
+  return `latest.status_update <> ALL($${terminalParam}::text[])
+    AND p.estimated_delivery_date < ${MANILA_TODAY_SQL}`;
+}
+
 export function parcelListBaseFilter(scope, filters) {
   const params = [];
   const clauses = [];
@@ -386,6 +398,10 @@ export function parcelListBaseFilter(scope, filters) {
     params.push(STUCK_SCAN_DAYS);
     clauses.push(`latest.status_update = ANY($${stuckStatusParam}::text[])
       AND latest.scanned_at < CURRENT_TIMESTAMP - make_interval(days => $${params.length}::int)`);
+  }
+  if (filters.overdue) {
+    params.push(TERMINAL_TRACKING_STATUS_LIST);
+    clauses.push(overdueInFlightClause(params.length));
   }
   return { params, clause: clauses.join(" AND ") };
 }
