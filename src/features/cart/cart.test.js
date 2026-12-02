@@ -153,6 +153,18 @@ function twoSupplierCart() {
   return cart;
 }
 
+test("own products cannot be added and existing own lines stay out of checkout", () => {
+  const cart = twoSupplierCart();
+  const blocked = addCartLine(cart, rice, 1, "3");
+  assert.equal(blocked.cart, cart);
+  assert.match(blocked.error, /your own business/);
+  assert.equal(addCartLine(cart, salt, 1, 3).error, null);
+
+  const { selected, subtotal } = checkoutSelection(supplierGroups(cart), [], null, 3);
+  assert.deepEqual(selected.map((group) => group.businessId), ["4"]);
+  assert.equal(subtotal, 60);
+});
+
 test("checkout selection totals only the ticked suppliers", () => {
   const groups = supplierGroups(twoSupplierCart());
   const tier = { tier_id: 1, base_fee: "50.00" };

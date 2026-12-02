@@ -1,3 +1,5 @@
+import { matchesStoreBusiness } from "./storeOwnership.js";
+
 const CART_KEY_PREFIX = "linko-cart:";
 
 export function cartStorageKey(userId) {
@@ -25,7 +27,10 @@ export function clampQuantity(value, max) {
   return Math.min(Math.max(Math.floor(quantity), 1), ceiling);
 }
 
-export function addCartLine(cart, product, quantity = 1) {
+export function addCartLine(cart, product, quantity = 1, activeBusinessId) {
+  if (matchesStoreBusiness(activeBusinessId, product?.business_id)) {
+    return { cart, error: "You can’t add products from your own business." };
+  }
   if (!product?.product_id || isUnavailable(product)) {
     return { cart, error: "That product is out of stock." };
   }
@@ -162,9 +167,11 @@ export function groupItemCount(group) {
 
 // Totals for the supplier groups still ticked for checkout. Groups are tracked
 // by exclusion so a supplier added later starts out included.
-export function checkoutSelection(groups, excludedIds, tier) {
+export function checkoutSelection(groups, excludedIds, tier, activeBusinessId) {
   const excluded = new Set([...(excludedIds ?? [])].map(String));
-  const selected = groups.filter((group) => !excluded.has(String(group.businessId)));
+  const selected = groups.filter((group) => (
+    !excluded.has(String(group.businessId)) && !matchesStoreBusiness(activeBusinessId, group.businessId)
+  ));
   const subtotal = selected.reduce((sum, group) => sum + linesSubtotal(group.lines), 0);
   const deliveryFee = bundleDeliveryFee(tier, selected.length);
   return {

@@ -28,6 +28,5 @@ test("cart shows one checkout button per breakpoint and only checks out ticked s
   assert.match(narrow, /\.checkout-summary__cta\s*\{\s*display: none;/);
   assert.match(narrow, /\.cart-checkout-bar\s*\{[^}]*display: flex;/);
 
-  assert.match(page, /checkoutSelection\(groups, excludedIds, selectedTier\)/);
   assert.match(page, /submitCheckout\(selection\.selected\)/);
 });

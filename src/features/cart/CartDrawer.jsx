@@ -1,5 +1,7 @@
 import { ArrowRight, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../../auth/AuthProvider";
+import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Drawer from "../../components/ui/Drawer";
 import QuantityStepper from "../../components/ui/QuantityStepper";
@@ -7,11 +9,14 @@ import { useCart } from "../../context/CartProvider";
 import { bundleSubtotal, linesSubtotal, stockLimit, supplierGroups } from "../../lib/cart";
 import { imageForCategory } from "../../lib/categoryImages";
 import { peso } from "../../lib/format";
+import { matchesStoreBusiness } from "../../lib/storeOwnership";
 import "./CartDrawer.css";
 
 function CartDrawerLine({ line, onNavigate }) {
   const { updateQuantity, removeProduct } = useCart();
+  const { activeBusinessId } = useAuth();
   const { product, productId, quantity, lineTotal } = line;
+  const isOwn = matchesStoreBusiness(activeBusinessId, product.business_id);
   return (
     <li className="cart-drawer-line">
       <img
@@ -31,13 +36,15 @@ function CartDrawerLine({ line, onNavigate }) {
         </Link>
         <span className="cart-drawer-line__price">{peso(product.unit_price)} each</span>
         <div className="cart-drawer-line__controls">
-          <QuantityStepper
-            value={quantity}
-            max={stockLimit(product)}
-            onChange={(next) => updateQuantity(productId, next)}
-            itemLabel={product.product_name}
-            size="md"
-          />
+          {isOwn ? <Badge>Your product</Badge> : (
+            <QuantityStepper
+              value={quantity}
+              max={stockLimit(product)}
+              onChange={(next) => updateQuantity(productId, next)}
+              itemLabel={product.product_name}
+              size="md"
+            />
+          )}
           <strong className="cart-drawer-line__total">{peso(lineTotal)}</strong>
         </div>
       </div>
