@@ -23,7 +23,9 @@ function SupplierCardLink({ product }) {
   );
 }
 
-export default function MarketplaceProductDetails({ productId, onClose, showSupplier = true }) {
+// `businessId` pins the overlay to one store: a storefront must never render
+// another supplier's product, even from a hand-edited ?product_id=.
+export default function MarketplaceProductDetails({ productId, onClose, showSupplier = true, businessId }) {
   const { cart, addProduct, updateQuantity } = useCart();
   const [result, setResult] = useState(null);
   const [quantityDraft, setQuantityDraft] = useState(null);
@@ -41,7 +43,12 @@ export default function MarketplaceProductDetails({ productId, onClose, showSupp
         const product = await apiGet(`/api/products/${encodeURIComponent(productId)}`, {
           signal: controller.signal,
         });
-        if (!controller.signal.aborted) setResult({ product });
+        if (controller.signal.aborted) return;
+        if (businessId != null && String(product?.business_id) !== String(businessId)) {
+          setResult({ error: "This product is not sold by this store." });
+          return;
+        }
+        setResult({ product });
       } catch (error) {
         if (!controller.signal.aborted && error.name !== "AbortError") {
           setResult({ error: error.message });
@@ -51,7 +58,7 @@ export default function MarketplaceProductDetails({ productId, onClose, showSupp
 
     loadProduct();
     return () => controller.abort();
-  }, [productId]);
+  }, [productId, businessId]);
 
   function changeQuantity(product, value) {
     setQuantityDraft(clampQuantity(value, stockLimit(product)));

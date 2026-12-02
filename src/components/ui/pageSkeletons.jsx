@@ -151,17 +151,13 @@ export function DashboardSkeleton() {
 
 export function SupplierProfileSkeleton() {
   return (
-    <SkeletonStatus label="Loading supplier" className="supplier-profile-page">
+    <SkeletonStatus label="Loading supplier">
       <div className="skeleton-profile-bar">
         <Skeleton width={64} height={64} radius="50%" />
         <div className="skeleton-stack">
           <Skeleton height={22} width={220} />
           <Skeleton height={14} width={120} />
         </div>
-      </div>
-      <Skeleton height={180} radius={12} />
-      <div className="skeleton-subsection-gap">
-        <StatTilesSkeleton count={4} />
       </div>
       <div className="skeleton-section-gap">
         <CardGridSkeleton count={6} label="Loading products" imageHeight={160} />

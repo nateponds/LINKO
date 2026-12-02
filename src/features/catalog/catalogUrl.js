@@ -2,25 +2,15 @@
 // filter lives in the query string so results survive refresh, Back, and the
 // ?product_id= detail overlay.
 
-export const CATALOG_TABS = ["products", "wholesalers"];
+import { PRODUCT_SORTS, STOCK_FILTERS } from "../../lib/productFilters.js";
 
-export const PRODUCT_SORTS = [
-  { value: "featured", label: "Featured" },
-  { value: "price_asc", label: "Price: Low to High" },
-  { value: "price_desc", label: "Price: High to Low" },
-  { value: "name", label: "Name A–Z" },
-  { value: "newest", label: "Newest" },
-];
+export { PRODUCT_SORTS, STOCK_FILTERS };
+
+export const CATALOG_TABS = ["products", "wholesalers"];
 
 export const SUPPLIER_SORTS = [
   { value: "featured", label: "Featured" },
   { value: "name", label: "Name A–Z" },
-];
-
-export const STOCK_FILTERS = [
-  { value: "", label: "All products" },
-  { value: "in_stock", label: "In stock only" },
-  { value: "low_stock", label: "Low stock" },
 ];
 
 const FILTER_KEYS = ["q", "category", "stock_status", "min_price", "max_price", "verified_only", "sort"];
