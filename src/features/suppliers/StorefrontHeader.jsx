@@ -36,15 +36,15 @@ export default function StorefrontHeader({ supplier, isOwnStore }) {
             )}
             {isOwnStore && <Badge variant="primary">Your store</Badge>}
           </div>
-          {address && (
-            <p className="storefront-header__address">
-              <MapPin size={14} aria-hidden="true" />
-              {address}
-            </p>
-          )}
-          <p className="storefront-header__stats">
-            {countLabel(supplier.product_count, "product", "products")} · {countLabel(supplier.category_count, "category", "categories")}
-          </p>
+          <div className="storefront-header__stats">
+            {address && (
+              <p className="storefront-header__address">
+                <MapPin size={14} aria-hidden="true" />
+                <span>{address}</span>
+              </p>
+            )}
+            <p>{countLabel(supplier.product_count, "product", "products")} · {countLabel(supplier.category_count, "category", "categories")}</p>
+          </div>
         </div>
         {isOwnStore && (
           <Link to="/inventory" className="ui-btn ui-btn--primary ui-btn--md storefront-header__manage">
