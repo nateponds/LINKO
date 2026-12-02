@@ -1,34 +1,27 @@
-import { ShoppingCart } from "lucide-react";
-import { useAuth } from "../../auth/AuthProvider";
-import { ROUTE_ACCESS } from "../../auth/roleAccess";
-import { useCart } from "../../context/CartProvider";
-import { isUnavailable } from "../../lib/cart";
+import { Link } from "react-router-dom";
+import Badge from "../../components/ui/Badge";
 import ProductCard from "./ProductCard";
+import ProductCartControl from "./ProductCartControl";
+import { useProductAccess } from "./useProductAccess";
 
-function MarketplaceProductCard({ product, onOpen, withCart: wantsCart = false }) {
-  const { hasAnyRole } = useAuth();
-  const withCart = wantsCart && hasAnyRole(ROUTE_ACCESS["/cart"]);
-  const { addProduct } = useCart();
+function MarketplaceProductCard({ product, onOpen, showSupplier = true }) {
+  const { isOwn, canBuy } = useProductAccess(product);
 
-  function handleAdd() {
-    addProduct(product, 1);
+  let actions = null;
+  if (isOwn) {
+    actions = (
+      <div className="product-card__own">
+        <Badge>Your product</Badge>
+        <Link to="/inventory">Manage</Link>
+      </div>
+    );
+  } else if (canBuy) {
+    actions = <ProductCartControl product={product} />;
   }
 
   return (
-    <ProductCard product={product} showSupplier onOpen={onOpen}>
-      <div className="home-product-actions">
-        <button type="button" className="home-product-cta" onClick={() => onOpen(product)}>
-          View product
-        </button>
-        {withCart && (
-          <button type="button" className="home-product-add" disabled={isUnavailable(product)} onClick={handleAdd}>
-            <ShoppingCart size={14} />
-            Add
-          </button>
-        )}
-      </div>
-      {/* Reserve the final row so product cards stay aligned. */}
-      <p className="home-product-note" aria-hidden="true" />
+    <ProductCard product={product} showSupplier={showSupplier} onOpen={onOpen}>
+      {actions}
     </ProductCard>
   );
 }

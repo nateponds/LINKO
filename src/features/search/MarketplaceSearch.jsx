@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { apiGet } from "../../lib/api";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
+import { useMarketplaceCategories } from "../../hooks/useMarketplaceCategories";
 import { apiPath, normalizePage } from "../../lib/marketplacePagination";
 import {
   clearRecentSearches,
@@ -18,7 +19,8 @@ const PRODUCT_FIELDS = ["product_name", "sku", "category_name"];
 const SUPPLIER_FIELDS = ["business_name", "city_municipality", "province", "city"];
 const NO_SUGGESTIONS = [];
 
-function MarketplaceSearch({ categories = [] }) {
+function MarketplaceSearch() {
+  const { categories } = useMarketplaceCategories();
   const listId = useId();
   const rootRef = useRef(null);
   const navigate = useNavigate();

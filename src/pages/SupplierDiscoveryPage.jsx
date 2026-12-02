@@ -79,7 +79,7 @@ function SupplierDiscoveryPage() {
   }
 
   return (
-    <AppLayout showSubNav showSearch showCategories SearchComponent={MarketplaceSearch}>
+    <AppLayout showSearch SearchComponent={MarketplaceSearch}>
       <div className="discovery-page">
         {!isFiltered && (
           <>
@@ -109,7 +109,7 @@ function SupplierDiscoveryPage() {
                 </div>
                 <div className="home-product-grid">
                   {featuredProducts.map((product) => (
-                    <MarketplaceProductCard product={product} onOpen={openProduct} withCart key={product.product_id} />
+                    <MarketplaceProductCard product={product} onOpen={openProduct} key={product.product_id} />
                   ))}
                 </div>
               </section>
@@ -149,7 +149,7 @@ function SupplierDiscoveryPage() {
                 </div>
                 <div className="home-product-grid">
                   {moreProducts.map((product) => (
-                    <MarketplaceProductCard product={product} onOpen={openProduct} withCart key={product.product_id} />
+                    <MarketplaceProductCard product={product} onOpen={openProduct} key={product.product_id} />
                   ))}
                 </div>
               </section>

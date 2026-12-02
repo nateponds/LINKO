@@ -3,7 +3,6 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { TriangleAlert, LayoutDashboard, Boxes, ClipboardList, Receipt, Truck, Store, Settings } from "lucide-react";
 import Topbar from "../components/navigation/Topbar";
 import BusinessSwitcher from "../components/navigation/BusinessSwitcher";
-import SubNav from "../components/navigation/SubNav";
 import Footer from "../components/navigation/Footer";
 import MobileNav from "../components/navigation/MobileNav";
 import AlertBanner from "../components/ui/AlertBanner";
@@ -43,18 +42,23 @@ function MissingLocationBanner() {
   );
 }
 
+const MARKETPLACE_CANVAS_PATHS = ["/suppliers", "/cart"];
+
 function AppLayout({
   children,
-  showSubNav = false,
   showSearch = false,
-  showCategories = false,
   SearchComponent,
+  onOpenCart,
 }) {
   const { hasAnyRole, activeBusiness, businesses } = useAuth();
   const { pathname } = useLocation();
   const sellerWorkspace = hasAnyRole(ROUTE_ACCESS["/dashboard"]) && [
     "/dashboard", "/inventory", "/orders", "/invoices", "/logistics",
   ].some((path) => pathname === path || pathname.startsWith(path + "/"));
+  // Shopping views share the seller workspace's soft canvas; other shells keep theirs.
+  const marketplaceCanvas = !sellerWorkspace && (
+    pathname === "/" || MARKETPLACE_CANVAS_PATHS.some((path) => pathname === path || pathname.startsWith(path + "/"))
+  );
   const sellerLinks = [
     ["/dashboard", "Overview", LayoutDashboard],
     ["/inventory", "Products", Boxes],
@@ -64,7 +68,7 @@ function AppLayout({
     ["/settings", "Settings", Settings],
   ];
   return (
-    <div className={`app-shell${sellerWorkspace ? " seller-workspace" : ""}`}>
+    <div className={`app-shell${sellerWorkspace ? " seller-workspace" : ""}${marketplaceCanvas ? " marketplace-shell" : ""}`}>
       {sellerWorkspace && (
         <aside className="seller-sidebar">
           <Link className="seller-wordmark" to="/dashboard">LINK<span>O</span></Link>
@@ -89,10 +93,9 @@ function AppLayout({
             <Topbar workspaceNavigation />
           </div>
         ) : (
-          <Topbar showSearch={showSearch} showCategories={showCategories} SearchComponent={SearchComponent} />
+          <Topbar showSearch={showSearch} SearchComponent={SearchComponent} onOpenCart={onOpenCart} />
         )}
         <MissingLocationBanner />
-        {showSubNav && <SubNav />}
         <main className="app-layout__content">{children}</main>
         <Footer />
         <MobileNav />

@@ -1,20 +1,22 @@
-// Buyer-facing product detail modal, opened from the supplier profile or
-// marketplace via ?product_id=. Surfaces products.description,
-// which until now was only ever visible to the owning wholesaler in Inventory.
-// Callers own `open` and all cart logic; this component only renders and reports
-// intent, mirroring the prop-driven contract of ConfirmDialog.
-// ponytail: no exit animation - ConfirmDialog carries `closing`/EXIT_MS only to
-// sync with a CSS slide-out. A plain fade needs no unmount delay.
+// Buyer-facing product detail modal, opened from the supplier storefront or
+// marketplace via ?product_id=. Callers own `open`, the URL, and all cart
+// logic; this component only renders and reports intent (prop-driven like
+// ConfirmDialog). Browser Back is handled by the caller's router history, so
+// closeOnBack stays off here.
+// ponytail: no exit animation - a plain fade needs no unmount delay.
 import { useEffect, useRef } from "react";
 import { ShoppingCart, X } from "lucide-react";
+import Badge from "./Badge";
+import Button from "./Button";
+import QuantityStepper from "./QuantityStepper";
+import { imageForCategory } from "../../lib/categoryImages";
 import { peso, stockBadge } from "../../lib/format";
 import { lockBodyScroll } from "../../lib/bodyScrollLock";
 import { ProductModalSkeleton } from "./pageSkeletons";
 import { useDialogFocus } from "./useDialogFocus";
+import "./ProductDetailModal.css";
 
 const TITLE_ID = "product-detail-title";
-const FALLBACK_IMAGE =
-  "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=400";
 
 export default function ProductDetailModal({
   open,
@@ -23,10 +25,12 @@ export default function ProductDetailModal({
   error = null,
   quantity = 1,
   maxQuantity = 0,
+  inCartQuantity = 0,
   onQuantityChange,
   onAddToCart,
   onClose,
   supplierLink,
+  ownProductAction,
 }) {
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
@@ -49,6 +53,7 @@ export default function ProductDetailModal({
   const showProduct = !loading && !error && Boolean(product);
   const isAvailable =
     !!product && product.stock_status !== "out_of_stock" && maxQuantity > 0;
+  const inCart = inCartQuantity > 0;
 
   return (
     <div
@@ -90,47 +95,60 @@ export default function ProductDetailModal({
           <div className="product-modal-body">
             <div className="product-modal-image">
               <img
-                src={product.image_url ?? FALLBACK_IMAGE}
+                src={product.image_url ?? imageForCategory(product.category_name, 800)}
                 alt={product.product_name}
               />
             </div>
             <div className="product-modal-details">
+              <div className="product-modal-eyebrow">
+                {product.category_name && <Badge variant="primary">{product.category_name}</Badge>}
+                {product.sku && <span className="product-modal-sku">SKU {product.sku}</span>}
+              </div>
               <h2 id={TITLE_ID} className="product-modal-name">
                 {product.product_name}
               </h2>
               {supplierLink}
-              <div className="product-modal-price">{peso(product.unit_price)}</div>
+              <div className="product-modal-price">
+                {peso(product.unit_price)}
+                <span className="product-modal-unit">per unit</span>
+              </div>
               <div className="product-modal-badges">
-                {(!isAvailable || product.stock_status === "low_stock") && (
-                  <span className={`status ${isAvailable ? badge.cls : "out-of-stock"}`}>{isAvailable ? badge.label : "Out of Stock"}</span>
-                )}
+                <Badge variant={isAvailable ? badge.variant : "danger"}>
+                  {isAvailable ? badge.label : "Out of Stock"}
+                </Badge>
                 {isAvailable && <span className="product-modal-stock">{maxQuantity} available</span>}
               </div>
 
               {product.description && <p className="product-modal-description">{product.description}</p>}
 
-              {onAddToCart && (
+              {ownProductAction ? (
+                <div className="product-modal-own">
+                  <strong>This is your product</strong>
+                  {ownProductAction}
+                </div>
+              ) : onAddToCart && (
                 <div className="product-modal-actions">
-                  <label className="quantity-field">
-                    <span>Qty</span>
-                    <input
-                      type="number"
-                      min="1"
-                      max={Math.max(maxQuantity, 1)}
-                      value={isAvailable ? quantity : 0}
-                      disabled={!isAvailable}
-                      onChange={(event) => onQuantityChange?.(product, event.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="add-cart-btn"
+                  <QuantityStepper
+                    size="lg"
+                    value={isAvailable ? quantity : 1}
+                    max={maxQuantity}
                     disabled={!isAvailable}
+                    onChange={(value) => onQuantityChange?.(product, value)}
+                    itemLabel={product.product_name}
+                  />
+                  <div className="product-modal-subtotal" aria-live="polite">
+                    <span>Subtotal</span>
+                    <strong>{isAvailable ? peso(Number(product.unit_price) * quantity) : "-"}</strong>
+                  </div>
+                  <Button
+                    className="product-modal-add"
+                    disabled={!isAvailable || (inCart && quantity === inCartQuantity)}
                     onClick={() => onAddToCart(product)}
                   >
-                    <ShoppingCart size={15} />
-                    Add to cart
-                  </button>
+                    <ShoppingCart size={16} aria-hidden="true" />
+                    {inCart ? "Update cart" : "Add to cart"}
+                  </Button>
+                  {inCart && <p className="product-modal-in-cart">In cart: {inCartQuantity}</p>}
                 </div>
               )}
             </div>

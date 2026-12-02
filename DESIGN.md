@@ -86,8 +86,10 @@ Reuse the components below. For one-off or role-specific layouts, compose shared
 | `Toast` | `src/components/ui/Toast.jsx` | Transient global notifications |
 | `DecisionStrip` | `src/components/DecisionStrip.jsx` | Compact inline action/decision bar |
 | `MapPicker` / `ParcelRouteMap` | `src/components/ui/MapPicker.jsx` | Mapbox location picker and multi-stop parcel route map |
-| `ProductCard` / `MarketplaceProductCard` | `src/features/products/ProductCard.jsx`, `MarketplaceProductCard.jsx` | Seller product management card and buyer marketplace card |
-| `ProductDetailModal` | `src/components/ui/ProductDetailModal.jsx` | Full product inspection modal |
+| `ProductCard` / `MarketplaceProductCard` | `src/features/products/ProductCard.jsx`, `MarketplaceProductCard.jsx` | Shared product card; the marketplace variant adds the Add-to-cart → `− [qty] +` cart control and own-product guard |
+| `ProductDetailModal` | `src/components/ui/ProductDetailModal.jsx` | Prop-driven `?product_id=` product modal with its own stylesheet; callers own URL history (no `closeOnBack`) |
+| `QuantityStepper` | `src/components/ui/QuantityStepper.jsx` | `− [qty] +` control with a typed draft committed on blur/Enter and optional remove-at-minimum |
+| `Drawer` | `src/components/ui/Drawer.jsx` | Slide-over panel for ephemeral overlays (filters, cart) wired with `useDialogFocus` (`closeOnBack`) and body scroll lock |
 | `TrackingTimeline` | `src/features/logistics/TrackingTimeline.jsx` | Chronological parcel scan and status timeline |
 | `SupportModal` | `src/components/ui/SupportModal.jsx` | Help and support contact modal |
 | `AuthVisualPanel` | `src/components/ui/AuthVisualPanel.jsx` | Shared visual side panel for auth screens |
