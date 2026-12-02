@@ -27,6 +27,87 @@
     }
   }
 
+  /* buyer spending summary strip (issue #92) */
+  .orders-summary {
+    margin: 0 0 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    background: var(--color-card);
+  }
+
+  .orders-summary-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .orders-summary-head h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .orders-summary-period {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+  }
+
+  .orders-summary-period span {
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+
+  .orders-summary-period select {
+    min-height: 36px;
+    padding: 4px 10px;
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-white);
+    font: inherit;
+  }
+
+  .orders-summary-cells {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    margin: 0;
+  }
+
+  .orders-summary-cell dt {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+
+  .orders-summary-cell dd {
+    margin: 2px 0 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+
+  .orders-summary-total dd {
+    color: var(--color-primary-dark);
+  }
+
+  .orders-summary-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    color: var(--color-muted);
+  }
+
+  .orders-summary-note {
+    margin: 10px 0 0;
+    font-size: 0.8rem;
+    color: var(--color-muted);
+  }
+
   .status-tabs {
     display: flex;
     flex-wrap: wrap;

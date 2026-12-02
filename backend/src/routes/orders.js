@@ -1,12 +1,13 @@
 import { Router } from "express";
 import { getPool, query, nextParcelId } from "../db.js";
-import { asClientError, createHttpError } from "../lib/httpErrors.js";
+import { asClientError, createHttpError, readSingletonQueryString } from "../lib/httpErrors.js";
 import { MARKETPLACE_ROLES, requireAnyRole, requireAuth } from "../middleware/auth.js";
 import {
   activeMemberships,
   isPlatformAdmin,
   resolveActiveBusinessId,
 } from "../middleware/ownership.js";
+import { fetchBuyerSpendSummary, readSpendSummaryPeriod } from "../services/orderSummary.js";
 import { notifyBusiness } from "../services/notify.js";
 import { buildPaginatedResponse, parsePaginationQuery } from "../services/pagination.js";
 import {
@@ -374,6 +375,27 @@ router.get(
       const filters = { status: readOrderStatus(req.query), q: pagination.q };
       const scope = addOrderFilters(visibility, filters);
       res.json(await fetchOrderPage(scope.where, scope.params, pagination));
+    } catch (error) {
+      next(asClientError(error));
+    }
+  },
+);
+
+// Spending summary for the ACTIVE buyer business only: eligible order value,
+// order count, and top wholesaler. Buyer-side scoping is deliberate — the
+// /orders list shows both sides of the active business, but spending summary
+// is what the buyer spent, and wholesalers already see their sales through the
+// businesses analytics. Declared before /orders/:id so "summary" is not
+// captured as an order id.
+router.get(
+  "/orders/summary",
+  requireAuth,
+  requireAnyRole(MARKETPLACE_ROLES),
+  async (req, res, next) => {
+    try {
+      const period = readSpendSummaryPeriod(readSingletonQueryString(req.query.period, "period"));
+      const buyerBusinessId = resolveSingleMembership(req, ["buyer"], "buyer");
+      res.json(await fetchBuyerSpendSummary(buyerBusinessId, period));
     } catch (error) {
       next(asClientError(error));
     }

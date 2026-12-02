@@ -578,6 +578,25 @@ Returns visible orders:
 
 Returns one visible order (same shape as the list rows above, including `parcel_id`). Missing, non-numeric, or not-owned orders return `404`.
 
+### 2c.2a `GET /api/orders/summary`
+
+Buyer spending summary for the caller's ACTIVE business (issue #92). Roles: the active business must hold the `buyer` role — wholesalers, logistics callers, and platform admins (no memberships) get `403`. Declared before `GET /api/orders/:id`, so `summary` is never read as an order id.
+
+Optional query: `period` ∈ `30d | all` (default `30d` when absent). A repeated `period` (array), a blank value, or any other value returns `400` ("period must be 30d or all"). `30d` covers the last 30 Manila calendar days including today.
+
+```json
+{
+  "period": "30d",
+  "window": { "from": "2026-11-02", "to": "2026-12-01" },
+  "total_spend": "760.00",
+  "order_count": 3,
+  "top_wholesaler": { "business_id": 12, "business_name": "Harbor Bulk Trading", "total_spend": "410.00" },
+  "excluded_statuses": ["cancelled", "returned"]
+}
+```
+
+Orders count toward the summary only when the active business is the buyer and the status is not in `excluded_statuses`. `total_spend` is the decimal-string sum of per-order value (`SUM(quantity * unit_price_snapshot)` + the order's tier `base_fee`), the same formula as the `total` on `GET /api/orders` rows, so the "all" period reconciles with the eligible orders on that list. `window` is `null` for `period=all`. `top_wholesaler` is the wholesaler business with the highest eligible spend (tie broken by `business_name` ascending) or `null` when there are no eligible orders.
+
 ### 2c.3 `POST /api/orders`
 
 Roles: `buyer` or `wholesaler` (the active business is the buyer). Platform admins get `403`.
