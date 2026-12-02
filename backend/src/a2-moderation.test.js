@@ -114,6 +114,106 @@ test("registration and admin provisioning succeed", { skip: !process.env.DATABAS
   }
 });
 
+test("admin product moderation list and restore", { skip: !process.env.DATABASE_URL }, async () => {
+  const pool = createPool();
+  const ids = [];
+  const stamp = `a2-mod-${Date.now()}`;
+  try {
+    const owner = await login("wholesaler@linko.test");
+    const buyer = await login("buyer@linko.test");
+    const admin = await login("admin@linko.test");
+    const adminRow = (await pool.query("SELECT user_id, full_name FROM users WHERE email = 'admin@linko.test'")).rows[0];
+    const business = (await pool.query(
+      `SELECT b.business_id, b.business_name FROM businesses b
+         JOIN business_memberships m ON m.business_id = b.business_id
+         JOIN users u ON u.user_id = m.user_id
+        WHERE u.email = 'wholesaler@linko.test' LIMIT 1`,
+    )).rows[0];
+    async function create(name, sku) {
+      const r = await request("/api/products", owner, "POST", { product_name: name, sku, unit_price: 12.5 });
+      assert.equal(r.status, 201); ids.push(r.body.product_id); return r.body.product_id;
+    }
+    const active = await create(`${stamp} active`, `${stamp}-a`);
+    const hidden = await create(`${stamp} hidden`, `${stamp}-h`);
+    const removed = await create(`${stamp} removed`, `${stamp}-r`);
+    assert.equal((await request(`/api/admin/products/${hidden}/takedown`, admin, "POST", { reason: "Policy violation" })).status, 200);
+    assert.equal((await request(`/api/products/${removed}`, owner, "DELETE")).status, 204);
+
+    // Admin-only listing: unauthenticated 401, non-admin 403.
+    assert.equal((await request(`/api/admin/products?q=${stamp}`)).status, 401);
+    assert.equal((await request(`/api/admin/products?q=${stamp}`, buyer)).status, 403);
+
+    const list = await request(`/api/admin/products?q=${stamp}`, admin);
+    assert.equal(list.status, 200);
+    const listed = list.body.items;
+    // Active + administratively hidden, never the owner-deleted row.
+    assert.deepEqual(listed.map((p) => p.product_id).sort((a, b) => a - b), [active, hidden].sort((a, b) => a - b));
+    assert.equal(listed[0].product_id, active); // active rows sort first
+    const hiddenRow = listed.find((p) => p.product_id === hidden);
+    assert.equal(hiddenRow.is_hidden, true); assert.equal(hiddenRow.is_active, false);
+    assert.equal(hiddenRow.removal_reason, "Policy violation");
+    assert.equal(hiddenRow.removed_by, adminRow.user_id);
+    assert.equal(hiddenRow.removed_by_name, adminRow.full_name);
+    assert.ok(hiddenRow.removed_at);
+    assert.equal(hiddenRow.business_id, business.business_id);
+    assert.equal(listed.find((p) => p.product_id === active).is_hidden, false);
+    // Search also matches the wholesaler's business name.
+    const byBusiness = await request(`/api/admin/products?q=${encodeURIComponent(business.business_name)}`, admin);
+    assert.ok(byBusiness.body.items.some((p) => p.product_id === hidden));
+    assert.ok(byBusiness.body.items.some((p) => p.product_id === active));
+
+    // Buyer-facing results flip with hide and restore.
+    const flip = await create(`${stamp} flip`, `${stamp}-f`);
+    const filter = `/api/products?q=${encodeURIComponent(`${stamp} flip`)}`;
+    const buyerCount = async () => (await request(filter, buyer)).body.items.length;
+    const supplierCount = async () =>
+      (await request(`/api/suppliers/${business.business_id}`, buyer)).body.product_count;
+    assert.equal(await buyerCount(), 1);
+    const supplierBefore = await supplierCount();
+    assert.equal((await request(`/api/admin/products/${flip}/takedown`, admin, "POST", { reason: stamp })).status, 200);
+    assert.equal(await buyerCount(), 0);
+    assert.equal(await supplierCount(), supplierBefore - 1);
+
+    // Restore returns the product, retains the audit trail, and notifies.
+    const restored = await request(`/api/admin/products/${flip}/restore`, admin, "POST");
+    assert.equal(restored.status, 200); assert.equal(restored.body.is_active, true);
+    assert.equal(await buyerCount(), 1);
+    assert.equal(await supplierCount(), supplierBefore);
+    const flipRow = (await pool.query("SELECT * FROM products WHERE product_id = $1", [flip])).rows[0];
+    assert.equal(flipRow.is_active, true); assert.equal(flipRow.removed_at, null);
+    assert.equal(flipRow.removed_by, adminRow.user_id); assert.equal(flipRow.removal_reason, stamp);
+    const restoredNotes = (await pool.query(
+      "SELECT * FROM notifications WHERE message LIKE $1 AND type = 'success'", [`%${stamp} flip%`],
+    )).rows;
+    assert.ok(restoredNotes.length);
+
+    // Restore is limited to currently hidden rows.
+    assert.equal((await request(`/api/admin/products/${flip}/restore`, admin, "POST")).status, 404);
+    assert.equal((await request(`/api/admin/products/${removed}/restore`, admin, "POST")).status, 404);
+    assert.equal((await request("/api/admin/products/2147483647/restore", admin, "POST")).status, 404);
+    assert.equal((await request(`/api/admin/products/${flip}/restore`, buyer, "POST")).status, 403);
+    assert.equal((await request(`/api/admin/products/${flip}/restore`, null, "POST")).status, 401);
+    // Malformed and out-of-INT4 ids 404 instead of coercing or 500ing.
+    assert.equal((await request("/api/admin/products/abc/restore", admin, "POST")).status, 404);
+    assert.equal((await request("/api/admin/products/1e5/restore", admin, "POST")).status, 404);
+    assert.equal((await request("/api/admin/products/99999999999/restore", admin, "POST")).status, 404);
+
+    // Restoring onto a re-used active SKU conflicts instead of 500ing.
+    const sku = `${stamp}-sku`;
+    const first = await create(`${stamp} sku one`, sku);
+    assert.equal((await request(`/api/admin/products/${first}/takedown`, admin, "POST", { reason: stamp })).status, 200);
+    await create(`${stamp} sku two`, sku);
+    const conflict = await request(`/api/admin/products/${first}/restore`, admin, "POST");
+    assert.equal(conflict.status, 409);
+    assert.match(conflict.body.error.message, /SKU/);
+    assert.notEqual((await pool.query("SELECT removed_at FROM products WHERE product_id = $1", [first])).rows[0].removed_at, null);
+  } finally {
+    await pool.query("DELETE FROM notifications WHERE message LIKE $1", [`%${stamp}%`]);
+    await pool.query("DELETE FROM products WHERE product_id = ANY($1::int[])", [ids]);
+    await pool.end();
+  }
+});
+
 test("booking, courier scan and admin force-status record the acting user", { skip: !process.env.DATABASE_URL }, async () => {
   const pool = createPool();
   let id;

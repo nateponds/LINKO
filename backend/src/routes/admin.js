@@ -11,6 +11,7 @@ import { hashPassword } from "../auth/passwords.js";
 import { buildPaginatedResponse, parsePaginationQuery } from "../services/pagination.js";
 import { LATEST_PARCEL_LOG_SQL } from "../services/trackingLogs.js";
 import adminAnalyticsRouter from "./adminAnalytics.js";
+import adminProductsRouter from "./adminProducts.js";
 
 const router = Router();
 
@@ -754,5 +755,8 @@ router.post("/products/:id/takedown", async (req, res, next) => {
 // management-console router stops growing. Same mount, so it inherits the
 // requireAuth + requireGlobalRole("platform_admin") guards from app.js.
 router.use(adminAnalyticsRouter);
+
+// Issue #93: product moderation (list + restore) follows the same pattern.
+router.use(adminProductsRouter);
 
 export default router;
