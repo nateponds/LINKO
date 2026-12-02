@@ -14,6 +14,7 @@ export default function Modal({
   className = "",
   backdropClassName = "",
   initialFocusRef,
+  returnFocusRef,
   "aria-describedby": describedBy,
 }) {
   const titleId = useId();
@@ -29,6 +30,7 @@ export default function Modal({
     open,
     dialogRef,
     initialFocusRef: initialFocusRef ?? closeButtonRef,
+    returnFocusRef,
     onEscape: onClose,
     closeOnBack: true,
   });
