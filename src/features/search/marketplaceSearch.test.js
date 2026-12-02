@@ -9,7 +9,6 @@ import {
   rankSuggestions,
   rememberSearch,
   saveRecentSearches,
-  searchParamsWithoutQuery,
   suggestionRank,
 } from "./marketplaceSearch.js";
 
@@ -82,13 +81,7 @@ test("recent searches persist, reload, and clear through storage", () => {
   assert.deepEqual(loadRecentSearches(null), []);
 });
 
-test("marketplace search paths keep the category and drop paging", () => {
+test("marketplace search paths keep the category", () => {
   assert.equal(marketplaceSearchPath({ q: " brown rice ", category: "Grains" }), "/?q=brown+rice&category=Grains");
   assert.equal(marketplaceSearchPath({ q: "   " }), "/");
-  const cleared = searchParamsWithoutQuery("?q=rice&category=Grains&page=2&product_page=3&supplier_limit=25");
-  assert.equal(cleared.get("q"), null);
-  assert.equal(cleared.get("page"), null);
-  assert.equal(cleared.get("product_page"), null);
-  assert.equal(cleared.get("supplier_limit"), null);
-  assert.equal(cleared.get("category"), "Grains");
 });

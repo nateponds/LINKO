@@ -5,24 +5,6 @@ export const RECENT_SEARCH_KEY = "linko-recent-searches";
 export const RECENT_SEARCH_LIMIT = 8;
 export const SUGGESTION_GROUP_LIMIT = 4;
 
-const SEARCH_PAGINATION_KEYS = [
-  "page",
-  "limit",
-  "product_page",
-  "product_limit",
-  "product_q",
-  "supplier_page",
-  "supplier_limit",
-  "supplier_q",
-];
-
-export function searchParamsWithoutQuery(search) {
-  const params = new URLSearchParams(typeof search === "string" ? search.replace(/^\?/, "") : search);
-  params.delete("q");
-  for (const key of SEARCH_PAGINATION_KEYS) params.delete(key);
-  return params;
-}
-
 function suggestionLabels(item, fields) {
   return fields.map((field) => String(item?.[field] ?? ""));
 }

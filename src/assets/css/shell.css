@@ -251,8 +251,16 @@
   }
 
   .search-suggest__option-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     color: var(--color-text);
     font-size: 0.92rem;
+  }
+
+  .search-suggest__verified {
+    flex-shrink: 0;
+    color: var(--color-accent-dark);
   }
 
   .search-suggest__option-detail {
@@ -1264,6 +1272,8 @@
     .header-nav .logo { flex: 1; }
     .header-nav .search { order: 3; flex-basis: 100%; }
     .header-nav .header-actions { margin-left: auto; }
+    .header-nav--marketplace .logo { flex: 0 0 auto; }
+    .header-business-switcher .business-switcher { max-width: 160px; }
   }
 
   @media (max-width: 500px) {
@@ -1361,6 +1371,11 @@
 
     .header-links {
       display: none;
+    }
+
+    .header-workspace-link {
+      padding: 0 8px;
+      font-size: 0.8rem;
     }
 
   }

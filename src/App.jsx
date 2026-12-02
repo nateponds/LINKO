@@ -95,7 +95,7 @@ function AppRoutes() {
       <Route path="/register" element={<RegisterPage />} />
 
       {guarded("/", <SupplierDiscoveryPage />)}
-      {guarded("/suppliers", <SupplierDiscoveryPage />)}
+      {guarded("/suppliers", <SupplierDiscoveryPage defaultTab="wholesalers" />)}
       {guarded("/suppliers/:supplierId", <SupplierProfilePage />)}
       {guarded("/businesses/new", <AddBusinessPage />)}
       {guarded("/cart", <CartPage />)}

@@ -23,11 +23,6 @@ Conventions for using visual tokens, layering, and canonical UI components in `s
 
 Mobile navigation clearance uses `--mobile-nav-height` in the responsive rules in `src/assets/css/shell.css`.
 
-### Discovery Category Accents (`SupplierDiscoveryPage.css`)
-
-- `--color-sunset: #f2843c` (`--color-sunset-dark: #c96420`)
-- `--color-plum: #7c5cbf` (`--color-plum-dark: #5a3f96`)
-
 ## 2. Promoted Semantic Tokens, Radii, Shadows & Z-Index
 
 Use these semantic tokens across all new and refactored stylesheets instead of hardcoding hex values or arbitrary numbers:
