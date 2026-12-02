@@ -14,8 +14,10 @@ export const shortDate = (iso) =>
     ? new Date(iso).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" })
     : "-";
 
+// `cls` pairs with the solid .status pills; `variant` maps to the soft Badge
+// variants used on marketplace cards and the product modal.
 export function stockBadge(status) {
-  if (status === "out_of_stock") return { label: "Out of Stock", cls: "out-of-stock" };
-  if (status === "low_stock") return { label: "Low on Stock", cls: "low-on-stock" };
-  return { label: "In Stock", cls: "in-stock" };
+  if (status === "out_of_stock") return { label: "Out of Stock", cls: "out-of-stock", variant: "danger" };
+  if (status === "low_stock") return { label: "Low Stock", cls: "low-on-stock", variant: "warning" };
+  return { label: "In Stock", cls: "in-stock", variant: "success" };
 }

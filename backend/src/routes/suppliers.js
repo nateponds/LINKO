@@ -62,6 +62,13 @@ router.get("/", async (req, res, next) => {
            AND p.category_id = $${params.length}
       )`);
     }
+    const verifiedOnly = readSingletonQueryString(req.query.verified_only, "verified_only");
+    if (verifiedOnly !== undefined && verifiedOnly !== "true" && verifiedOnly !== "false") {
+      throw createHttpError(400, "verified_only must be true or false");
+    }
+    if (verifiedOnly === "true") {
+      conditions.push("b.is_verified = TRUE");
+    }
     const sort = readSingletonQueryString(req.query.sort, "sort") ?? "name";
     if (!new Set(["name", "featured"]).has(sort)) {
       throw createHttpError(400, "sort must be name or featured");

@@ -111,8 +111,68 @@ test("marketplace listing filters reject invalid inputs", { skip: !hasDb }, asyn
     "/api/products?stock_status=unknown",
     "/api/suppliers?category_id=0",
     "/api/suppliers?sort=random",
+    "/api/products?sort=random",
+    "/api/products?verified_only=yes",
+    "/api/products?verified_only=true&verified_only=false",
+    "/api/suppliers?verified_only=1",
   ]) {
     const response = await request(path, { headers });
     assert.equal(response.status, 400, path);
   }
+});
+
+test("product listings sort by price and recency and expose supplier trust fields", { skip: !hasDb }, async () => {
+  const buyerCookie = await loginAs("buyer@linko.test");
+  const headers = { Cookie: buyerCookie };
+
+  const ascending = await request("/api/products?sort=price_asc&limit=50", { headers });
+  assert.equal(ascending.status, 200);
+  assertPage(ascending.body, 1, 50);
+  assert.ok(ascending.body.items.length > 1);
+  const ascendingPrices = ascending.body.items.map((item) => Number(item.unit_price));
+  assert.deepEqual(ascendingPrices, [...ascendingPrices].sort((a, b) => a - b));
+
+  const descending = await request("/api/products?sort=price_desc&limit=50", { headers });
+  assert.equal(descending.status, 200);
+  const descendingPrices = descending.body.items.map((item) => Number(item.unit_price));
+  assert.deepEqual(descendingPrices, [...descendingPrices].sort((a, b) => b - a));
+
+  const newest = await request("/api/products?sort=newest&limit=50", { headers });
+  assert.equal(newest.status, 200);
+  const createdAt = newest.body.items.map((item) => Date.parse(item.created_at));
+  for (let index = 1; index < createdAt.length; index += 1) {
+    assert.ok(createdAt[index - 1] >= createdAt[index]);
+  }
+
+  for (const item of ascending.body.items) {
+    assert.equal(typeof item.business_is_verified, "boolean");
+    assert.ok("business_city" in item);
+    assert.ok("business_province" in item);
+  }
+
+  const detail = await request(`/api/products/${ascending.body.items[0].product_id}`, { headers });
+  assert.equal(detail.status, 200);
+  assert.equal(typeof detail.body.business_is_verified, "boolean");
+  assert.ok("business_city" in detail.body);
+});
+
+test("verified_only narrows product and supplier listings to verified wholesalers", { skip: !hasDb }, async () => {
+  const buyerCookie = await loginAs("buyer@linko.test");
+  const headers = { Cookie: buyerCookie };
+
+  const all = await request("/api/products?limit=50", { headers });
+  const verified = await request("/api/products?verified_only=true&limit=50", { headers });
+  assert.equal(verified.status, 200);
+  assertPage(verified.body, 1, 50);
+  assert.ok(verified.body.items.every((item) => item.business_is_verified === true));
+  assert.ok(verified.body.pagination.total_items <= all.body.pagination.total_items);
+
+  const explicitFalse = await request("/api/products?verified_only=false&limit=50", { headers });
+  assert.equal(explicitFalse.status, 200);
+  assert.equal(explicitFalse.body.pagination.total_items, all.body.pagination.total_items);
+
+  const suppliers = await request("/api/suppliers?verified_only=true&sort=featured", { headers });
+  assert.equal(suppliers.status, 200);
+  assertPage(suppliers.body);
+  assert.ok(suppliers.body.items.every((supplier) => supplier.is_verified === true));
 });

@@ -1,8 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { BadgeCheck, Search } from "lucide-react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { apiGet } from "../../lib/api";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
+import { useMarketplaceCategories } from "../../hooks/useMarketplaceCategories";
+import { peso } from "../../lib/format";
 import { apiPath, normalizePage } from "../../lib/marketplacePagination";
 import {
   clearRecentSearches,
@@ -17,11 +19,24 @@ import {
 const PRODUCT_FIELDS = ["product_name", "sku", "category_name"];
 const SUPPLIER_FIELDS = ["business_name", "city_municipality", "province", "city"];
 const NO_SUGGESTIONS = [];
+// Product suggestions open in place on the catalog pages instead of jumping
+// to the supplier's storefront.
+const IN_CONTEXT_PATHS = new Set(["/", "/suppliers"]);
 
-function MarketplaceSearch({ categories = [] }) {
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function MarketplaceSearch() {
+  const { categories } = useMarketplaceCategories();
   const listId = useId();
   const rootRef = useRef(null);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   const qParam = searchParams.get("q") ?? "";
   const categoryName = searchParams.get("category") ?? "";
@@ -29,7 +44,7 @@ function MarketplaceSearch({ categories = [] }) {
   const [query, setQuery] = useState(qParam);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [recent, setRecent] = useState(() => loadRecentSearches());
+  const [recent, setRecent] = useState(() => loadRecentSearches(browserStorage()));
   const [suggestions, setSuggestions] = useState({ query: "", products: [], suppliers: [], error: null, loading: false });
   const debouncedQuery = useDebouncedValue(query, 300);
   const typedQuery = normalizeSearchQuery(query);
@@ -87,14 +102,15 @@ function MarketplaceSearch({ categories = [] }) {
         id: `product-${product.product_id}`,
         productId: String(product.product_id),
         label: product.product_name,
-        detail: [product.business_name, product.sku].filter(Boolean).join(" · "),
-        href: `/suppliers/${product.business_id}?product_id=${product.product_id}`,
+        detail: [peso(product.unit_price), product.business_name].filter(Boolean).join(" · "),
+        businessId: String(product.business_id),
       })),
       ...suppliers.map((supplier) => ({
         type: "supplier",
         id: `supplier-${supplier.business_id}`,
         label: supplier.business_name,
         detail: [supplier.city_municipality ?? supplier.city, supplier.province].filter(Boolean).join(", "),
+        verified: Boolean(supplier.is_verified),
         href: `/suppliers/${supplier.business_id}`,
       })),
     ];
@@ -113,8 +129,9 @@ function MarketplaceSearch({ categories = [] }) {
   }, [listId, safeIndex]);
 
   function remember(value) {
-    const next = rememberSearch(loadRecentSearches(), value);
-    saveRecentSearches(next);
+    const storage = browserStorage();
+    const next = rememberSearch(loadRecentSearches(storage), value);
+    saveRecentSearches(next, storage);
     setRecent(next);
   }
 
@@ -139,13 +156,24 @@ function MarketplaceSearch({ categories = [] }) {
     if (typedQuery) remember(typedQuery);
     setOpen(false);
     setActiveIndex(-1);
-    navigate(option.href, {
-      state: option.type === "product" ? { marketplacePreviewId: option.productId } : undefined,
+    if (option.type !== "product") {
+      navigate(option.href);
+      return;
+    }
+    if (IN_CONTEXT_PATHS.has(pathname)) {
+      // Same history entry shape as a card click, so closing the overlay is a Back.
+      const next = new URLSearchParams(searchParams);
+      next.set("product_id", option.productId);
+      navigate({ search: `?${next}` }, { state: { marketplaceDetailId: option.productId } });
+      return;
+    }
+    navigate(`/suppliers/${option.businessId}?product_id=${option.productId}`, {
+      state: { marketplacePreviewId: option.productId },
     });
   }
 
   function clearRecent() {
-    clearRecentSearches(window.localStorage);
+    clearRecentSearches(browserStorage());
     setRecent([]);
     setActiveIndex(-1);
   }
@@ -237,7 +265,7 @@ function MarketplaceSearch({ categories = [] }) {
             setActiveIndex(-1);
           }}
           onFocus={() => {
-            setRecent(loadRecentSearches());
+            setRecent(loadRecentSearches(browserStorage()));
             setOpen(true);
           }}
           onKeyDown={onKeyDown}
@@ -280,7 +308,10 @@ function SuggestionOption({ listId, index, option, selected, onSelect }) {
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => onSelect(option)}
     >
-      <span className="search-suggest__option-label">{option.label}</span>
+      <span className="search-suggest__option-label">
+        {option.label}
+        {option.verified && <BadgeCheck size={14} className="search-suggest__verified" aria-label="Verified wholesaler" />}
+      </span>
       {option.detail && <span className="search-suggest__option-detail">{option.detail}</span>}
     </div>
   );

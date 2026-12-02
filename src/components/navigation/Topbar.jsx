@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
+  ArrowLeft,
   Bell,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   LogOut,
@@ -16,15 +16,12 @@ import {
   User,
 } from "lucide-react";
 
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/AuthProvider";
 import { useCart } from "../../context/CartProvider";
 import { APP_NAV_ITEMS, formatRoleLabel, primaryRole, redirectPathForRoles, ROUTE_ACCESS } from "../../auth/roleAccess";
 import BusinessSwitcher from "./BusinessSwitcher";
-import { marketplaceSearchPath } from "../../lib/marketplaceSearch";
 import ConfirmDialog from "../ui/ConfirmDialog";
-import { cartLineItems, bundleSubtotal } from "../../lib/cart";
-import { peso } from "../../lib/format";
 import { apiGet, apiSend } from "../../lib/api";
 
 function getIconForType(type) {
@@ -33,17 +30,47 @@ function getIconForType(type) {
   return Package;
 }
 
-function Topbar({ showSearch = false, showCategories = false, workspaceNavigation = false, SearchComponent }) {
+// Opens the caller-supplied cart surface, or falls back to the /cart page.
+function CartButton({ count, onOpenCart }) {
+  const label = `Cart, ${count} item${count === 1 ? "" : "s"}`;
+  const content = (
+    <>
+      <ShoppingCart size={16} />
+      {count > 0 && <span className="notif-badge">{count}</span>}
+    </>
+  );
+  return onOpenCart ? (
+    <button type="button" className="icon-action" title="Cart" aria-label={label} onClick={onOpenCart}>
+      {content}
+    </button>
+  ) : (
+    <Link to="/cart" className="icon-action" title="Cart" aria-label={label}>
+      {content}
+    </Link>
+  );
+}
+
+function isUnder(pathname, path) {
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+// "Marketplace" stays highlighted across discovery, storefronts, and the cart.
+const HEADER_LINKS = [
+  { to: "/", label: "Marketplace", matches: (pathname) => pathname === "/" || isUnder(pathname, "/suppliers") || isUnder(pathname, "/cart") },
+  { to: "/orders", label: "Orders", matches: (pathname) => isUnder(pathname, "/orders"), buyerOnly: true },
+  { to: "/invoices", label: "Invoices", matches: (pathname) => isUnder(pathname, "/invoices"), buyerOnly: true },
+];
+
+function Topbar({ showSearch = false, workspaceNavigation = false, SearchComponent, onOpenCart }) {
   const [openPanel, setOpenPanel] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [notificationPage, setNotificationPage] = useState(1);
   const [isMailHovered, setIsMailHovered] = useState(false);
-  const [categories, setCategories] = useState([]);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const NOTIFICATIONS_PER_PAGE = 5;
   const currentNotifPage = Math.min(notificationPage, Math.max(1, Math.ceil(notifications.length / NOTIFICATIONS_PER_PAGE)));
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const {
     user,
     businesses,
@@ -53,8 +80,11 @@ function Topbar({ showSearch = false, showCategories = false, workspaceNavigatio
     hasAnyRole,
     isAdmin,
   } = useAuth();
-  const { count: cartCount, cart } = useCart();
-  const cartItems = cartLineItems(cart);
+  const { count: cartCount } = useCart();
+  const isSeller = hasAnyRole(ROUTE_ACCESS["/dashboard"]);
+  // Wholesalers manage orders and invoices from their seller workspace, so in
+  // marketplace mode they get one way back there instead of those links.
+  const navLinks = HEADER_LINKS.filter((link) => !(isSeller && link.buyerOnly) && hasAnyRole(ROUTE_ACCESS[link.to]));
   const displayName = user?.full_name || user?.email || "LINKO User";
   const displayBusiness = activeBusiness?.business_name || "No business assigned";
   const displayRole =
@@ -131,35 +161,6 @@ function Topbar({ showSearch = false, showCategories = false, workspaceNavigatio
     };
   }, [user]);
 
-  useEffect(() => {
-    // Marketplace pages only - no fetch when the dropdown is hidden.
-    if (!showCategories) return undefined;
-
-    let cancelled = false;
-    async function loadCategories() {
-      try {
-        const data = await apiGet("/api/categories");
-        if (!cancelled && Array.isArray(data)) {
-          setCategories(data);
-        }
-      } catch {
-        // ignore; the dropdown just shows "All Categories" with no entries
-      }
-    }
-    loadCategories();
-    return () => {
-      cancelled = true;
-    };
-  }, [showCategories]);
-
-  function selectCategory(name) {
-    setOpenPanel(null);
-    navigate(marketplaceSearchPath({
-      q: searchParams.get("q") ?? "",
-      category: name ?? "",
-    }));
-  }
-
   async function markAsRead(id) {
     try {
       await apiSend(`/api/notifications/${id}/read`, { method: "PATCH" });
@@ -187,102 +188,39 @@ function Topbar({ showSearch = false, showCategories = false, workspaceNavigatio
 
   return (
     <>
-      <div className="topbar">
-        <span>
-          Signed in as <strong>{displayName}</strong>
-          {businesses.length > 1 ? (
-            <>
-              {" - "}
-              <BusinessSwitcher />
-            </>
-          ) : displayBusiness ? (
-            ` - ${displayBusiness}`
-          ) : (
-            ""
-          )}
-        </span>
-      </div>
-      <header className="header-nav">
+      <header className={`header-nav${workspaceNavigation ? "" : " header-nav--marketplace"}`}>
         <Link to={redirectPathForRoles(activeRoles, isAdmin)} className="logo">
           <span>LINK<span className="logo-accent">O</span></span>
           {badgeRole && <span className={`role-badge role-badge-${badgeRole}`}>{badgeLabel}</span>}
         </Link>
-
-        {showCategories && (
-          <div className="dropdown-anchor">
-            <button
-              type="button"
-              className="category-dropdown"
-              aria-haspopup="true"
-              aria-expanded={openPanel === "categories"}
-              onClick={(event) => togglePanel(event, "categories")}
-            >
-              <Menu size={20} className="bi-menu" aria-hidden="true" /> All Categories{" "}
-              <ChevronDown size={16} aria-hidden="true" />
-            </button>
-            {openPanel === "categories" && (
-              <div
-                className="dropdown-panel category-dropdown-panel"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <div className="dropdown-head">Browse Categories</div>
-                <nav className="dropdown-menu category-dropdown-menu">
-                  <button type="button" onClick={() => selectCategory(null)}>
-                    All Categories
-                  </button>
-                  {categories.map((category) => (
-                    <button
-                      type="button"
-                      key={category.category_id}
-                      onClick={() => selectCategory(category.category_name)}
-                    >
-                      {category.category_name}
-                      {typeof category.product_count === "number" && (
-                        <span className="category-dropdown-count">
-                          {category.product_count}
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </nav>
-              </div>
-            )}
+        {businesses.length > 1 && (
+          <div className="header-business-switcher">
+            <BusinessSwitcher />
           </div>
         )}
+        {!workspaceNavigation && isSeller && (
+          <Link to="/dashboard" className="header-workspace-link">
+            <ArrowLeft size={15} aria-hidden="true" />
+            Seller Workspace
+          </Link>
+        )}
         {showSearch && SearchComponent && (
-          <SearchComponent
-            key={searchParams.get("q") ?? ""}
-            categories={categories}
-          />
+          <SearchComponent key={searchParams.get("q") ?? ""} />
+        )}
+        {!workspaceNavigation && navLinks.length > 0 && (
+          <nav className="header-links" aria-label="Marketplace">
+            {navLinks.map((link) => {
+              const active = link.matches(pathname);
+              return (
+                <Link key={link.to} to={link.to} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
+                  {link.label}
+                </Link>
+              );
+            })}
+          </nav>
         )}
         <div className="header-actions">
-          {hasAnyRole(ROUTE_ACCESS["/cart"]) && (
-            <div className="dropdown-anchor">
-              <button type="button" className="icon-action" title="Cart"
-                aria-label={`Cart, ${cartCount} item${cartCount === 1 ? "" : "s"}`}
-                aria-expanded={openPanel === "cart"}
-                onClick={(event) => togglePanel(event, "cart")}>
-                <ShoppingCart size={16} />
-                {cartCount > 0 && <span className="notif-badge">{cartCount}</span>}
-              </button>
-              <div className={`dropdown-panel animated ${openPanel === "cart" ? "open" : ""}`}
-                onClick={(event) => event.stopPropagation()}>
-                <div className="dropdown-head">Cart</div>
-                {cartItems.length === 0 ? <p className="cart-popover-empty">Your cart is empty.</p> : (
-                  <div className="cart-popover-items">
-                    {cartItems.map((line) => (
-                      <div className="cart-popover-line" key={line.productId}>
-                        <span>{line.product.product_name}<small>Qty {line.quantity}</small></span>
-                        <strong>{peso(line.lineTotal)}</strong>
-                      </div>
-                    ))}
-                    <div className="cart-popover-line"><strong>Subtotal</strong><strong>{peso(bundleSubtotal(cart))}</strong></div>
-                  </div>
-                )}
-                <nav className="dropdown-menu"><Link to="/cart" onClick={() => setOpenPanel(null)}>View cart and checkout</Link></nav>
-              </div>
-            </div>
-          )}
+          {hasAnyRole(ROUTE_ACCESS["/cart"]) && <CartButton count={cartCount} onOpenCart={onOpenCart} />}
           <div className="dropdown-anchor">
             <button
               className="icon-action"

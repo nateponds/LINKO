@@ -21,7 +21,7 @@ export function WholesalerAvatar({ name, className = "" }) {
 
 export default function WholesalerCard({ supplier }) {
   const { business_id, business_name, is_verified, product_count } = supplier;
-  const city = supplier.city_municipality ?? supplier.city;
+  const place = [supplier.city_municipality ?? supplier.city, supplier.province].filter(Boolean).join(", ");
 
   return (
     <Link to={`/suppliers/${business_id}`} className="home-wholesaler-card">
@@ -31,8 +31,9 @@ export default function WholesalerCard({ supplier }) {
           <span className="home-wholesaler-name-text" title={business_name}>{business_name}</span>
           {is_verified && <BadgeCheck size={15} className="verified-badge" aria-label="Verified" />}
         </span>
+        {place && <span className="home-wholesaler-meta">{place}</span>}
         <span className="home-wholesaler-meta">
-          {product_count} product{product_count === 1 ? "" : "s"}{city && ` · ${city}`}
+          {product_count} product{product_count === 1 ? "" : "s"}
         </span>
       </span>
       <ArrowRight size={16} className="home-wholesaler-arrow" aria-hidden="true" />

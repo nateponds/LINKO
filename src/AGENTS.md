@@ -5,7 +5,7 @@ Scoped rules for React 19 + Vite 8 JSX code in `src/`. Also follow root `AGENTS.
 ## Module Boundaries
 
 - **Avoid deep sibling feature imports:** Share cross-domain code through `src/components/`, `src/lib/`, or `src/hooks/`. ESLint warns on static imports and re-exports matching `../<folder>/*` within a feature.
-- **No `components/navigation/` -> `features/` imports:** Navigation chrome (`Topbar`, `SubNav`, `MobileNav`, `Footer`) stays feature-agnostic.
+- **No `components/navigation/` -> `features/` imports:** Navigation chrome (`Topbar`, `MobileNav`, `Footer`) stays feature-agnostic.
 - **Keep `src/components/ui/` generic:** Pass data and callbacks as props. ESLint errors on imports from features or `lib/api.js` in shared primitives.
 
 ## Auth & Role Checks

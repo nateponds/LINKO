@@ -1,12 +1,13 @@
 import "../assets/css/shell.css";
+import { useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { TriangleAlert, LayoutDashboard, Boxes, ClipboardList, Receipt, Truck, Store, Settings } from "lucide-react";
 import Topbar from "../components/navigation/Topbar";
 import BusinessSwitcher from "../components/navigation/BusinessSwitcher";
-import SubNav from "../components/navigation/SubNav";
 import Footer from "../components/navigation/Footer";
 import MobileNav from "../components/navigation/MobileNav";
 import AlertBanner from "../components/ui/AlertBanner";
+import CartDrawer from "../features/cart/CartDrawer";
 import { useAuth } from "../auth/AuthProvider";
 import { ROUTE_ACCESS } from "../auth/roleAccess";
 
@@ -43,18 +44,26 @@ function MissingLocationBanner() {
   );
 }
 
+const MARKETPLACE_CANVAS_PATHS = ["/suppliers", "/cart"];
+
 function AppLayout({
   children,
-  showSubNav = false,
   showSearch = false,
-  showCategories = false,
   SearchComponent,
 }) {
   const { hasAnyRole, activeBusiness, businesses } = useAuth();
   const { pathname } = useLocation();
+  const [cartOpen, setCartOpen] = useState(false);
+  // On /cart itself the header button stays a plain link; elsewhere it opens
+  // the slide-over. The layout owns this so navigation/ never imports features/.
+  const openCart = pathname === "/cart" ? undefined : () => setCartOpen(true);
   const sellerWorkspace = hasAnyRole(ROUTE_ACCESS["/dashboard"]) && [
     "/dashboard", "/inventory", "/orders", "/invoices", "/logistics",
   ].some((path) => pathname === path || pathname.startsWith(path + "/"));
+  // Shopping views share the seller workspace's soft canvas; other shells keep theirs.
+  const marketplaceCanvas = !sellerWorkspace && (
+    pathname === "/" || MARKETPLACE_CANVAS_PATHS.some((path) => pathname === path || pathname.startsWith(path + "/"))
+  );
   const sellerLinks = [
     ["/dashboard", "Overview", LayoutDashboard],
     ["/inventory", "Products", Boxes],
@@ -64,7 +73,7 @@ function AppLayout({
     ["/settings", "Settings", Settings],
   ];
   return (
-    <div className={`app-shell${sellerWorkspace ? " seller-workspace" : ""}`}>
+    <div className={`app-shell${sellerWorkspace ? " seller-workspace" : ""}${marketplaceCanvas ? " marketplace-shell" : ""}`}>
       {sellerWorkspace && (
         <aside className="seller-sidebar">
           <Link className="seller-wordmark" to="/dashboard">LINK<span>O</span></Link>
@@ -86,17 +95,17 @@ function AppLayout({
         {sellerWorkspace ? (
           <div className="seller-content-tools">
             <Link className="seller-marketplace-link" to="/"><Store size={16} />Marketplace</Link>
-            <Topbar workspaceNavigation />
+            <Topbar workspaceNavigation onOpenCart={openCart} />
           </div>
         ) : (
-          <Topbar showSearch={showSearch} showCategories={showCategories} SearchComponent={SearchComponent} />
+          <Topbar showSearch={showSearch} SearchComponent={SearchComponent} onOpenCart={openCart} />
         )}
         <MissingLocationBanner />
-        {showSubNav && <SubNav />}
         <main className="app-layout__content">{children}</main>
         <Footer />
         <MobileNav />
       </div>
+      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
     </div>
   );
 }

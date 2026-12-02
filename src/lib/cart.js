@@ -47,21 +47,23 @@ export function addCartLine(cart, product, quantity = 1) {
   };
 }
 
-export function setCartLineQuantity(cart, productId, quantity) {
+// `freshProduct` (optional) is a newer copy of the product, e.g. from
+// /api/products. It replaces the stored snapshot and sets the stock ceiling.
+export function setCartLineQuantity(cart, productId, quantity, freshProduct) {
   const key = String(productId);
   const line = cart?.[key];
   if (!line) return cart ?? {};
 
-  const max = stockLimit(line.product);
-  if (isUnavailable(line.product)) {
+  const product = freshProduct ? { ...freshProduct } : line.product;
+  if (isUnavailable(product)) {
     return removeCartLine(cart, key);
   }
 
   return {
     ...cart,
     [key]: {
-      ...line,
-      quantity: clampQuantity(quantity, max),
+      product,
+      quantity: clampQuantity(quantity, stockLimit(product)),
     },
   };
 }
@@ -129,7 +131,12 @@ export function bundleDeliveryFee(tier, groupCount) {
 }
 
 export function checkoutBlocker(cart) {
-  for (const line of cartLineItems(cart)) {
+  return linesBlocker(cartLineItems(cart));
+}
+
+// First reason the given cart lines can't be ordered, or null.
+export function linesBlocker(lines) {
+  for (const line of lines) {
     const name = line.product?.product_name ?? "A product";
     if (isUnavailable(line.product)) {
       return `${name} is out of stock.`;
@@ -147,6 +154,64 @@ export function orderItemsForGroup(group) {
     product_id: line.product.product_id,
     quantity: line.quantity,
   }));
+}
+
+export function groupItemCount(group) {
+  return group.lines.reduce((sum, line) => sum + Number(line.quantity || 0), 0);
+}
+
+// Totals for the supplier groups still ticked for checkout. Groups are tracked
+// by exclusion so a supplier added later starts out included.
+export function checkoutSelection(groups, excludedIds, tier) {
+  const excluded = new Set([...(excludedIds ?? [])].map(String));
+  const selected = groups.filter((group) => !excluded.has(String(group.businessId)));
+  const subtotal = selected.reduce((sum, group) => sum + linesSubtotal(group.lines), 0);
+  const deliveryFee = bundleDeliveryFee(tier, selected.length);
+  return {
+    selected,
+    itemCount: selected.reduce((sum, group) => sum + groupItemCount(group), 0),
+    subtotal,
+    deliveryFee,
+    total: subtotal + deliveryFee,
+    blocker: linesBlocker(selected.flatMap((group) => group.lines)),
+  };
+}
+
+// Places one order per group, in order. A missing location pin fails every
+// remaining group the same way, so it stops the loop. Only lines from placed
+// orders are returned for removal; failed groups stay in the cart.
+export async function placeGroupOrders(groups, { tierId, placeOrder }) {
+  const placed = [];
+  const failed = [];
+  const placedProductIds = [];
+  let pinError = null;
+
+  for (const group of groups) {
+    try {
+      const order = await placeOrder({ tier_id: tierId, items: orderItemsForGroup(group) });
+      placed.push({
+        businessId: group.businessId,
+        businessName: group.businessName,
+        orderId: order?.order_id,
+        status: order?.status,
+        total: order?.total,
+      });
+      for (const line of group.lines) placedProductIds.push(line.product.product_id);
+    } catch (error) {
+      failed.push({
+        businessId: group.businessId,
+        businessName: group.businessName,
+        message: error?.message ?? "Could not place this order.",
+        status: error?.status,
+      });
+      if (isLocationPinError(error)) {
+        pinError = error.message;
+        break;
+      }
+    }
+  }
+
+  return { placed, failed, placedProductIds, pinError };
 }
 
 export function isLocationPinError(error) {
