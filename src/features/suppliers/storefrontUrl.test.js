@@ -69,5 +69,6 @@ test("supplier address joins only the parts that exist", () => {
     "12 Rizal St, Cebu City, Cebu",
   );
   assert.equal(formatSupplierAddress({ city_municipality: "Davao City", province: null }), "Davao City");
+  assert.equal(formatSupplierAddress({ city_municipality: " ", city: "Lapu-Lapu City", province: "Cebu" }), "Lapu-Lapu City, Cebu");
   assert.equal(formatSupplierAddress(null), "");
 });

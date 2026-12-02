@@ -82,7 +82,9 @@ export function storefrontChips(state, categoryName) {
 }
 
 export function formatSupplierAddress(supplier) {
-  return [supplier?.street_address, supplier?.city_municipality, supplier?.province]
+  const municipality = supplier?.city_municipality;
+  const city = typeof municipality === "string" ? municipality.trim() : "";
+  return [supplier?.street_address, city || supplier?.city, supplier?.province]
     .map((part) => (typeof part === "string" ? part.trim() : ""))
     .filter(Boolean)
     .join(", ");

@@ -95,14 +95,20 @@
     gap: 4px;
   }
 
-  .storefront-header__address,
   .storefront-header__stats {
+    display: grid;
+    gap: 4px;
+    color: var(--color-muted);
+    font-size: 0.88rem;
+  }
+
+  .storefront-header__stats p { margin: 0; }
+
+  .storefront-header__address {
     display: flex;
     align-items: flex-start;
     gap: 6px;
-    margin: 0;
-    color: var(--color-muted);
-    font-size: 0.88rem;
+    overflow-wrap: anywhere;
   }
 
   .storefront-header__address svg {
@@ -360,7 +366,9 @@
 
   @media (max-width: 560px) {
     .storefront-header {
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
       padding: 16px;
     }
 
