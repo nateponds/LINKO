@@ -88,6 +88,14 @@
     color: var(--color-primary-dark);
   }
 
+  /* The marketplace header carries more items than other shells, so search
+     moves to its own row before it gets too narrow to use. */
+  @media (max-width: 1200px) {
+    .header-nav--marketplace { flex-wrap: wrap; row-gap: 12px; }
+    .header-nav--marketplace .search { order: 3; flex-basis: 100%; }
+    .header-nav--marketplace .header-actions { margin-left: auto; }
+  }
+
   .header-workspace-link:focus-visible,
   .header-links a:focus-visible,
   .icon-action:focus-visible {
