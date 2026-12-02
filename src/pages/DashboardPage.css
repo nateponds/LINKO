@@ -1,5 +1,5 @@
 .dashboard-page {
-  --dashboard-line: #e1e7ef;
+  --dashboard-line: var(--color-border);
   max-width: var(--layout-max-width);
   margin-inline: auto;
   padding: var(--layout-page-start) var(--layout-gutter) var(--layout-page-end);
@@ -8,8 +8,9 @@
 .dashboard-heading h1 {
   margin: 0;
   font-size: clamp(1.8rem, 3vw, 2.4rem);
-  font-weight: 650;
-  letter-spacing: -0.045em;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: var(--color-primary-dark);
 }
 
 .dashboard-heading p {
@@ -44,7 +45,7 @@
   min-width: 0;
   padding: 18px;
   border: 1px solid var(--dashboard-line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 
 .dashboard-page .panel-head {
@@ -265,7 +266,7 @@
 
 /* Seller overview uses the shared LINKO palette and typography. */
 .dashboard-page {
-  .dashboard-heading h1 { font-size: 1.8rem; }
+  .dashboard-heading h1 { font-size: 1.9rem; }
   .dashboard-performance { margin-top: 18px; }
 
   /* Balanced rhythm: KPI strip -> paired charts -> paired insights -> paired feed. */
@@ -280,8 +281,8 @@
     margin: 0;
     padding: 0;
     border: 1px solid var(--dashboard-line);
-    border-radius: 10px;
-    background: white;
+    border-radius: var(--radius-lg);
+    background: var(--color-primary-soft);
   }
 
   .snapshot-metrics > div {

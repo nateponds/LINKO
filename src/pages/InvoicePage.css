@@ -6,10 +6,10 @@
   & {
     --navy-deep: var(--color-primary-dark);
     --teal: var(--color-accent-dark);
-    --border: rgba(48, 80, 160, 0.14);
+    --border: var(--color-border);
     --text: var(--color-text);
     --text-muted: var(--color-muted);
-    --text-faint: #8a94ab;
+    --text-faint: var(--color-muted);
     --font-mono: ui-monospace, "IBM Plex Mono", monospace;
     --radius: 12px;
     --shadow-sm: 0 2px 8px rgba(23, 33, 61, 0.08);
@@ -103,7 +103,12 @@
     text-decoration: underline;
   }
 
-  /* data table flat on the page - no card, no shadow */
+  .invoice-list {
+    background: var(--color-surface-white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+
   .invoice-list-header,
   .invoice-list-row {
     display: grid;
@@ -122,6 +127,8 @@
     letter-spacing: 0.05em;
     color: var(--text-muted);
     border-bottom: 1px solid var(--border);
+    background: var(--color-card);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
 
   .invoice-list-row {
@@ -140,7 +147,7 @@
   }
 
   .invoice-list-row:hover {
-    background: #f6f8fc;
+    background: var(--color-primary-soft);
   }
 
   .invoice-list-row strong {
@@ -257,8 +264,8 @@
   .status-panel {
     min-width: 0;
     background: white;
+    border: 1px solid var(--border);
     border-radius: var(--radius);
-    box-shadow: var(--shadow-sm);
     padding: 28px 32px;
   }
 

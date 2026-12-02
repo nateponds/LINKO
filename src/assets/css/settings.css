@@ -37,12 +37,12 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.6rem 0.75rem;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   color: var(--color-text);
   text-decoration: none;
   font-size: 0.95rem;
   font-weight: 500;
-  transition: all 0.2s ease-in-out;
+  transition: background-color 0.15s ease, color 0.15s ease;
   border: none;
   background: transparent;
   width: 100%;
@@ -51,13 +51,13 @@
 }
 
 .settings-nav-link:hover {
-  background-color: var(--color-card);
-  color: var(--color-success); /* LINKO green */
+  background-color: var(--color-surface-white);
+  color: var(--color-primary-dark);
 }
 
 .settings-nav-link.active {
-  background-color: var(--color-success-soft); /* light LINKO green */
-  color: var(--color-success);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-dark);
   font-weight: 600;
 }
 
@@ -66,8 +66,7 @@
   min-width: 0;
   background: var(--color-surface-white);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  border-radius: var(--radius-lg);
   padding: 24px;
 }
 
@@ -119,10 +118,11 @@
   margin-bottom: 2rem;
 }
 
-.settings-section-header h1 {
+.settings-section-header :is(h1, h2) {
   margin: 0 0 0.5rem 0;
   font-size: 1.5rem;
-  color: var(--color-text);
+  color: var(--color-primary-dark);
+  letter-spacing: -0.02em;
 }
 
 .settings-section-header p {
@@ -133,7 +133,7 @@
 
 .settings-card {
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   margin-bottom: 1.5rem;
   overflow: hidden;
 }

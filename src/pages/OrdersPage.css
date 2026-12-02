@@ -8,50 +8,6 @@
 
   padding: var(--layout-page-start) var(--layout-gutter) var(--layout-page-end);
 
-  /* heading row is the shared .page-head from shell.css; a minimal gray
-     line divides it from the content below */
-  .page-head {
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--hairline);
-  }
-
-  @media (max-width: 640px) {
-    .page-head {
-      align-items: stretch;
-    }
-
-    .page-head .list-search--compact {
-      flex-basis: 100%;
-      min-width: 0;
-      max-width: none;
-    }
-  }
-
-  .status-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 0 0 14px;
-  }
-
-  .status-tabs button {
-    min-width: 24px;
-    min-height: 24px;
-    padding: 7px 12px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: var(--color-card);
-    color: var(--color-muted);
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .status-tabs button:hover,
-  .status-tabs button[aria-pressed="true"] {
-    border-color: var(--color-border);
-    background: var(--color-primary-soft);
-    color: var(--color-primary-dark);
-  }
   /* table - flat on the page, no card, no shadow */
   .orders-table-wrap {
     overflow-x: auto;
@@ -135,38 +91,6 @@
     align-items: center;
     gap: 10px;
     justify-content: flex-end;
-  }
-
-  .action-button {
-    border: 1px solid var(--color-primary);
-    background: var(--color-surface-white);
-    color: var(--color-primary);
-    cursor: pointer;
-    padding: 6px 12px;
-    border-radius: var(--radius-sm);
-    font-size: 0.82rem;
-    font-weight: 600;
-    transition: all 0.15s ease;
-    text-decoration: none;
-    min-width: 103px;
-    min-height: 24px;
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-  }
-
-  .action-button:hover:not(:disabled) {
-    background: var(--color-primary);
-    color: var(--color-surface-white);
-    text-decoration: none;
-  }
-
-  .action-button:disabled {
-    color: var(--color-muted);
-    border-color: var(--color-border);
-    background: var(--color-card);
-    cursor: not-allowed;
-    text-decoration: none;
   }
 
   .track-parcel-meta {
@@ -318,6 +242,180 @@
 @media (max-width: 640px) {
   .app-shell .orders-page .data-table .expandable-row-panel > td {
     padding-inline: 16px;
+  }
+}
+
+.app-shell .orders-page {
+  .page-head {
+    margin-bottom: 18px;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .page-head h1 {
+    font-size: 2rem;
+    font-weight: 700;
+  }
+
+  .page-head .list-search--compact {
+    max-width: 26rem;
+  }
+
+  .status-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 16px;
+  }
+
+  .status-tabs button {
+    min-width: 24px;
+    min-height: 36px;
+    padding: 7px 12px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md, 8px);
+    background: transparent;
+    color: var(--color-text);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .status-tabs button:hover {
+    border-color: transparent;
+    background: var(--color-primary-soft);
+  }
+
+  .status-tabs button[aria-pressed="true"] {
+    border-color: var(--color-primary-dark);
+    background: var(--color-primary-dark);
+    color: var(--color-surface-white, white);
+  }
+
+  .table-card {
+    border-color: var(--control-border);
+    border-radius: var(--radius-lg, 12px);
+  }
+
+  .data-table thead th {
+    background: var(--color-card);
+    font-weight: 650;
+  }
+
+  .data-table .expandable-row:is(:hover, :focus-within, [data-expanded="true"]) {
+    background: var(--color-primary-soft);
+  }
+
+  .data-table .order-number-cell {
+    font-weight: 650;
+  }
+
+  .order-actions .action-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    min-width: 24px;
+    padding: 6px 12px;
+    border: 1px solid var(--control-border);
+    background: var(--color-surface-white);
+    color: var(--color-primary);
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: var(--radius-md, 8px);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .order-actions .action-button:hover:not(:disabled) {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-dark);
+    text-decoration: none;
+  }
+
+  .order-actions .action-button:disabled {
+    color: var(--color-muted);
+    background: var(--color-card);
+    cursor: not-allowed;
+    text-decoration: none;
+  }
+
+  .page-empty:not(.page-empty--inline) {
+    padding: 28px 20px;
+    text-align: start;
+  }
+
+  .page-empty:not(.page-empty--inline) .clear-list-filters {
+    min-height: 32px;
+    margin: 6px 0 0;
+    padding: 0;
+  }
+
+  @media (min-width: 641px) {
+    .data-table :is(thead th, .expandable-row > th) {
+      padding-block: 14px;
+    }
+
+    .data-table :is(thead th:first-child, .expandable-row > th) {
+      padding-inline-start: 18px;
+    }
+
+    .data-table :is(thead th:last-child, .expandable-row > td:last-child) {
+      padding-inline-end: 18px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .page-head {
+      align-items: stretch;
+      gap: 12px;
+    }
+
+    .page-head h1 {
+      font-size: 1.65rem;
+    }
+
+    .page-head .list-search--compact {
+      flex-basis: 100%;
+      min-width: 0;
+      max-width: none;
+    }
+
+    .status-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .status-tabs button {
+      min-width: 0;
+      padding-inline: 4px;
+      overflow-wrap: anywhere;
+    }
+
+    .data-table .expandable-row {
+      align-items: center;
+    }
+
+    .data-table .expandable-row > .order-number-cell {
+      text-align: end;
+    }
+  }
+
+  @media (max-width: 350px) {
+    .status-tabs {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (pointer: coarse) {
+    .status-tabs button,
+    .order-actions .action-button,
+    .page-empty:not(.page-empty--inline) .clear-list-filters {
+      min-height: 44px;
+    }
   }
 }
 

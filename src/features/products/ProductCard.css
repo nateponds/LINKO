@@ -8,12 +8,11 @@
   overflow: hidden;
   background: var(--color-surface-white);
   cursor: pointer;
-  transition: box-shadow 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
-.product-card:hover {
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
+.product-card:is(:hover, :focus-within) {
+  border-color: var(--color-border-strong);
 }
 
 .product-card__image {
@@ -145,6 +144,7 @@
   white-space: nowrap;
   font-size: 1.02rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   color: var(--color-primary-dark);
 }
 

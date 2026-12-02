@@ -9,9 +9,11 @@
   --color-accent-dark: #5b9f35;
   --color-surface: #e5e9ef;
   --color-card: #f5f7fa;
+  --color-canvas: #f3f6fa;
   --color-text: #1d2c43;
-  --color-muted: #637087;
+  --color-muted: #5d6a80;
   --color-border: #dbe2ee;
+  --color-border-strong: #7b8ba4;
   --color-hairline: rgba(48, 80, 160, 0.14);
   --color-surface-white: #ffffff;
   --color-danger: #c0392b;
@@ -74,6 +76,11 @@ body {
 }
 
 button, input, select, textarea { font-family: inherit; }
+
+::selection {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+}
 
 /* Icons keep their intended size when adjacent text needs to shrink or wrap. */
 svg.lucide { flex-shrink: 0; }
