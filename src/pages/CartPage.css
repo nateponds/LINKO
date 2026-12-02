@@ -22,7 +22,8 @@
 
   h1 {
     color: var(--color-primary-dark);
-    font-size: 1.4rem;
+    font-size: 1.8rem;
+    letter-spacing: -0.026em;
   }
 
   .cart-page-header p {
@@ -113,6 +114,10 @@
 
   .cart-group__title a:hover {
     text-decoration: underline;
+  }
+
+  :is(.cart-group__subtotal, .cart-line__price, .cart-line__total, .checkout-totals dd, .cart-checkout-total) {
+    font-variant-numeric: tabular-nums;
   }
 
   .cart-group__subtotal {

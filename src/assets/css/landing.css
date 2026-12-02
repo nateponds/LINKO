@@ -216,8 +216,8 @@
 }
 
 .landing-hero {
-  background: white;
-  padding: 28px 0 8px;
+  background: var(--color-canvas);
+  padding: 40px 0 34px;
 }
 
 .landing-hero-grid {
@@ -267,7 +267,7 @@
   margin: 0;
   color: var(--color-primary-dark);
   font-family: var(--dm-sans);
-  font-size: clamp(1.85rem, 2.15vw, 2.35rem);
+  font-size: clamp(1.85rem, 2.8vw, 2.75rem);
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.15;
@@ -306,7 +306,7 @@
 }
 
 .landing-page .landing-how {
-  padding-top: 48px;
+  padding-top: 40px;
   padding-bottom: 12px;
 }
 

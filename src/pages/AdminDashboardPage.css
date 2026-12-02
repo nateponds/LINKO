@@ -10,22 +10,22 @@
   }
 
   .admin-section {
-    margin-bottom: 36px;
+    margin-bottom: 32px;
   }
 
   .admin-section-head h2 {
     margin: 0 0 14px;
     color: var(--color-primary-dark);
-    font-size: 1.15rem;
+    font-size: 1.25rem;
   }
 
   .admin-create-form,
   .cs-tool-card {
     background: var(--color-surface-white);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     padding: 18px 20px;
     margin-bottom: 18px;
-    box-shadow: var(--shadow-sm);
   }
 
   .admin-create-user {
@@ -42,7 +42,7 @@
 
   .admin-form-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
     gap: 14px;
   }
 
@@ -59,8 +59,9 @@
   .admin-form-grid select {
     height: 40px;
     padding: 0 12px;
-    border: 1px solid rgba(23, 33, 61, 0.16);
-    border-radius: 8px;
+    min-width: 0;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
     font-size: 0.9rem;
     color: var(--color-text);
     background: white;

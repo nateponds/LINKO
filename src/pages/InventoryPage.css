@@ -279,6 +279,7 @@
 
   /* product list - borderless, straight on the page; hairlines only */
   .inventory-container {
+    background: var(--color-surface-white);
     overflow-x: auto;
   }
 

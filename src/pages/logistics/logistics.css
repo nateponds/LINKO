@@ -743,7 +743,7 @@
     padding: 18px 20px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
-    background: white;
+    background: var(--color-surface-white);
   }
 
   .logistics-summary-copy {
@@ -1125,7 +1125,7 @@
 
   .courier-page-head { margin-bottom: 20px; }
   .courier-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 460px); align-items: center; gap: 20px; margin-bottom: 20px; }
-  .courier-view-nav { display: flex; align-items: stretch; gap: 16px; border-bottom: 1px solid #dce3ed; }
+  .courier-view-nav { display: flex; align-items: stretch; gap: 16px; border-bottom: 1px solid var(--color-border); }
   .courier-view-nav button {
     display: inline-flex;
     align-items: center;
@@ -1154,8 +1154,9 @@
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 24px;
     padding: 22px var(--courier-card-inline-padding);
-    border: 1px solid #dce3ed;
-    border-radius: 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-white);
     box-shadow: none;
   }
 
