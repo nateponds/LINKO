@@ -14,6 +14,7 @@ import {
   shouldClearStoredCart,
   writeStoredCart,
 } from "../lib/cart";
+import { matchesStoreBusiness } from "../lib/storeOwnership";
 
 const CartContext = createContext(null);
 
@@ -26,7 +27,7 @@ function browserStorage() {
 }
 
 export function CartProvider({ children }) {
-  const { user } = useAuth();
+  const { user, activeBusinessId } = useAuth();
   const userId = user?.user_id ?? null;
   const [cart, setCart] = useState({});
   const [cartUserId, setCartUserId] = useState(userId);
@@ -62,7 +63,7 @@ export function CartProvider({ children }) {
   }, [userId]);
 
   const addProduct = useCallback((product, quantity = 1) => {
-    const result = addCartLine(cartRef.current, product, quantity);
+    const result = addCartLine(cartRef.current, product, quantity, activeBusinessId);
     if (!result.error) replaceCart(result.cart);
     setNotice({
       id: ++noticeId.current,
@@ -72,11 +73,13 @@ export function CartProvider({ children }) {
       message: result.error ?? product.product_name,
     });
     return result;
-  }, [replaceCart, userId]);
+  }, [activeBusinessId, replaceCart, userId]);
 
   const updateQuantity = useCallback((productId, quantity, product) => {
+    const supplierId = product?.business_id ?? cartRef.current[String(productId)]?.product?.business_id;
+    if (matchesStoreBusiness(activeBusinessId, supplierId)) return;
     replaceCart(setCartLineQuantity(cartRef.current, productId, quantity, product));
-  }, [replaceCart]);
+  }, [activeBusinessId, replaceCart]);
 
   const removeProduct = useCallback((productId) => {
     replaceCart(removeCartLine(cartRef.current, productId));

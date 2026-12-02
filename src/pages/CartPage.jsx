@@ -14,6 +14,7 @@ import CheckoutSummary, { CheckoutFeedback } from "../features/cart/CheckoutSumm
 import MarketplaceSearch from "../features/search/MarketplaceSearch.jsx";
 import { addressBookCopy, formatAddress } from "../features/settings/addressCopy";
 import { checkoutSelection, placeGroupOrders, supplierGroups } from "../lib/cart";
+import { matchesStoreBusiness } from "../lib/storeOwnership";
 import "./CartPage.css";
 
 export default function CartPage() {
@@ -76,10 +77,11 @@ export default function CartPage() {
 
   const groups = useMemo(() => supplierGroups(cart), [cart]);
   const selectedTier = tiers.find((tier) => tier.tier_id === selectedTierId) ?? null;
-  const selection = checkoutSelection(groups, excludedIds, selectedTier);
+  const selection = checkoutSelection(groups, excludedIds, selectedTier, activeBusinessId);
   const selectedCount = selection.selected.length;
   const selectedAddress = savedAddresses.find((row) => row.address_id === selectedAddressId);
-  const checkoutDisabled = checkingOut || addressesLoading || selectedCount === 0;
+  const unpinnedAddress = selectedAddress != null && !selectedAddress.has_coordinates;
+  const checkoutDisabled = checkingOut || addressesLoading || selectedCount === 0 || unpinnedAddress;
   const checkoutLabel = checkingOut ? "Placing orders…" : `Place COD orders (${selectedCount})`;
 
   function toggleSupplier(businessId, included) {
@@ -208,6 +210,7 @@ export default function CartPage() {
                     key={group.businessId}
                     group={group}
                     included={included}
+                    isOwn={matchesStoreBusiness(activeBusinessId, group.businessId)}
                     orderLabel={included && selectedCount > 1 ? `Order ${orderNumber} of ${selectedCount}` : null}
                     onToggle={toggleSupplier}
                   />

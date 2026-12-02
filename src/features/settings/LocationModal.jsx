@@ -160,6 +160,7 @@ export default function LocationModal({ open, onClose, onSaved, address = null }
             <div className="settings-modal-map">
               <div className="settings-field-group">
                 <label>Map Pin</label>
+                <p className="settings-modal-hint">A map pin is required to place orders with this address.</p>
                 <div className="map-picker-container">
                   <MapPicker
                     latitude={form.latitude}
