@@ -101,7 +101,7 @@ export default function OrdersPage() {
   const hasPurchases = orders?.some((order) => activeBusinessId === order.buyer_business_id);
   const hasSales = orders?.some((order) => activeBusinessId !== order.buyer_business_id);
   const partnerColumnLabel = hasPurchases && hasSales ? "Seller / Customer" : hasSales ? "Customer" : "Seller";
-  const [updatingId, setUpdatingId] = useState(null);
+  const [pendingStatuses, setPendingStatuses] = useState(() => new Map());
   const [actionError, setActionError] = useState(null);
 
 
@@ -124,7 +124,7 @@ export default function OrdersPage() {
   const [confirm, setConfirm] = useState(null);
 
   async function updateOrderStatus(orderId, nextStatus, extra = {}) {
-    setUpdatingId(orderId);
+    setPendingStatuses((previous) => new Map(previous).set(orderId, nextStatus));
     setActionError(null);
 
     try {
@@ -136,7 +136,11 @@ export default function OrdersPage() {
     } catch (caughtError) {
       setActionError(caughtError.message);
     } finally {
-      setUpdatingId(null);
+      setPendingStatuses((previous) => {
+        const pending = new Map(previous);
+        pending.delete(orderId);
+        return pending;
+      });
     }
   }
 
@@ -302,7 +306,7 @@ export default function OrdersPage() {
                       <tbody>
                         {orders.map((order) => {
                         const orderActions = actionsFor(order);
-                        const disabled = updatingId === order.order_id;
+                        const pendingStatus = pendingStatuses.get(order.order_id);
                         const buying = activeBusinessId === order.buyer_business_id;
                         const partner = buying ? order.wholesaler_business_name : order.buyer_business_name;
 
@@ -324,10 +328,10 @@ export default function OrdersPage() {
                                         key={`${action.label}-${action.nextStatus ?? "fn"}`}
                                         className="track-link action-button"
                                         type="button"
-                                        disabled={disabled && !action.onClick}
+                                        disabled={pendingStatus !== undefined && !action.onClick}
                                         onClick={action.onClick ?? (() => requestStatusChange(order, action))}
                                       >
-                                        {disabled && !action.onClick ? "Updating" : action.label}
+                                        {pendingStatus !== undefined && pendingStatus === action.nextStatus ? "Updating" : action.label}
                                       </button>
                                     ))}
                                   </div>
