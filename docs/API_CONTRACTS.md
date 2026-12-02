@@ -138,8 +138,8 @@ object.
 
 | Endpoint | Filters and search fields | Stable ordering |
 | --- | --- | --- |
-| `GET /api/products` | `business_id` and `category_id` positive integers; `min_price`/`max_price` non-negative (`min_price <= max_price`); `stock_status` is `out_of_stock`, `low_stock`, `in_stock`, or `attention` (active products with 10 or fewer units — the dashboard restocking cohort); `sort=name` (default) or `sort=featured`; `q` matches product name, SKU, or category name. | `name`: `product_name ASC, product_id ASC`; `featured`: verified wholesaler first, newest first, then product name and product ID. |
-| `GET /api/suppliers` | `category_id` positive integer; `sort=name` (default) or `sort=featured`; `q` matches business name, address province, or address city/municipality. | `name`: `business_name ASC, business_id ASC`; `featured`: verified first, active-product count descending, business name, business ID. |
+| `GET /api/products` | `business_id` and `category_id` positive integers; `min_price`/`max_price` non-negative (`min_price <= max_price`); `stock_status` is `out_of_stock`, `low_stock`, `in_stock`, or `attention` (active products with 10 or fewer units — the dashboard restocking cohort); `verified_only` is `true` or `false` (`true` keeps only products from verified wholesalers); `sort` is `name` (default), `featured`, `price_asc`, `price_desc`, or `newest`; `q` matches product name, SKU, or category name. | `name`: `product_name ASC, product_id ASC`; `featured`: verified wholesaler first, newest first, then product name and product ID; `price_asc` / `price_desc`: `unit_price` ascending/descending, then product name and product ID; `newest`: `created_at DESC, product_id DESC`. |
+| `GET /api/suppliers` | `category_id` positive integer; `verified_only` is `true` or `false` (`true` keeps only verified wholesalers); `sort=name` (default) or `sort=featured`; `q` matches business name, address province, or address city/municipality. | `name`: `business_name ASC, business_id ASC`; `featured`: verified first, active-product count descending, business name, business ID. |
 | `GET /api/suppliers/:id/categories` | `q` matches category name. Missing/non-wholesaler supplier is `404`. | `name ASC, category_id ASC` |
 
 ```http
@@ -160,6 +160,10 @@ GET /api/suppliers?sort=random
 ```json
 { "error": { "message": "sort must be name or featured" } }
 ```
+
+Both lists reject any `verified_only` value other than `true` or `false` with
+`400` (`verified_only must be true or false`). An unknown product `sort`
+returns `400` naming the allowed values.
 
 ### Orders and invoices
 
@@ -408,13 +412,18 @@ Supplier upgrade/application is not offered. Account type is chosen at `/api/aut
 
 All endpoints require authentication (`401` unauthenticated). `stock_status` is derived, never stored: `out_of_stock` when `stock_quantity = 0`, `low_stock` at 1–10, `in_stock` above 10. The `stock_status=attention` query filter is not a derived value: it selects active products with 10 or fewer units (0–10), the dashboard restocking cohort. `unit_price` is a decimal string (`NUMERIC(12,2)`).
 
-**Product JSON shape (returned everywhere):**
+**Product JSON shape (returned everywhere):** `business_is_verified` mirrors the
+owning wholesaler's `is_verified`; `business_city` and `business_province` come
+from its primary (lowest `address_id`) address and are `null` when it has none.
 
 ```json
 {
   "product_id": 1,
   "business_id": 2,
   "business_name": "Harbor Bulk Trading",
+  "business_is_verified": true,
+  "business_city": "Mandaue",
+  "business_province": "Cebu",
   "product_name": "Jasmine Rice 25kg",
   "sku": "RICE-25",
   "description": "...",

@@ -7,6 +7,7 @@ import {
 } from "../lib/httpErrors.js";
 import { MARKETPLACE_ROLES, requireAnyRole, requireAuth } from "../middleware/auth.js";
 import { getActiveMembership } from "../middleware/ownership.js";
+import { BUSINESS_PRIMARY_ADDRESS_JOIN_SQL } from "../services/addresses.js";
 import { buildPaginatedResponse, parsePaginationQuery } from "../services/pagination.js";
 
 const router = Router();
@@ -61,12 +62,35 @@ function parseProductId(rawId) {
   return id;
 }
 
+// Closed allowlist, so interpolating an ORDER BY from it is safe. product_id is
+// the deterministic tiebreaker that keeps pagination stable across pages.
+const PRODUCT_SORTS = {
+  name: "p.product_name ASC, p.product_id ASC",
+  // Verified wholesalers first, then freshest catalog.
+  featured: "b.is_verified DESC, p.created_at DESC, p.product_name ASC, p.product_id ASC",
+  price_asc: "p.unit_price ASC, p.product_name ASC, p.product_id ASC",
+  price_desc: "p.unit_price DESC, p.product_name ASC, p.product_id ASC",
+  newest: "p.created_at DESC, p.product_id DESC",
+};
+
+function parseVerifiedOnly(queryParams) {
+  const value = readSingletonQueryString(queryParams.verified_only, "verified_only");
+  if (value === undefined) return false;
+  if (value !== "true" && value !== "false") {
+    throw createHttpError(400, "verified_only must be true or false");
+  }
+  return value === "true";
+}
+
 // stock_status is derived, never stored: 0 -> out_of_stock, 1..10 -> low_stock,
 // >10 -> in_stock. Computed in SQL so every product row carries it.
 const PRODUCT_SELECT = `
   SELECT p.product_id,
          p.business_id,
          b.business_name,
+         b.is_verified AS business_is_verified,
+         a.city_municipality AS business_city,
+         a.province AS business_province,
          p.product_name,
          p.sku,
          p.description,
@@ -87,6 +111,7 @@ const PRODUCT_SELECT = `
          p.created_at
     FROM products p
     JOIN businesses b ON b.business_id = p.business_id
+    ${BUSINESS_PRIMARY_ADDRESS_JOIN_SQL}
     LEFT JOIN categories c ON c.category_id = p.category_id`;
 
 // Removed products remain visible only to their owning wholesaler.
@@ -203,6 +228,9 @@ router.get("/products", requireAuth, requireAnyRole(MARKETPLACE_ROLES), async (r
       }
       conditions.push(stockConditions[stockStatus]);
     }
+    if (parseVerifiedOnly(req.query)) {
+      conditions.push("b.is_verified = TRUE");
+    }
     if (q) {
       params.push(`%${q}%`);
       conditions.push(`(
@@ -212,22 +240,17 @@ router.get("/products", requireAuth, requireAnyRole(MARKETPLACE_ROLES), async (r
       )`);
     }
 
-    // Closed allowlist, so interpolating orderBy into the SQL below is safe.
-    // Mirrors the sort handling on GET /api/suppliers.
     const sort = readSingletonQueryString(req.query.sort, "sort") ?? "name";
-    if (!new Set(["name", "featured"]).has(sort)) {
-      throw createHttpError(400, "sort must be name or featured");
+    if (!Object.hasOwn(PRODUCT_SORTS, sort)) {
+      throw createHttpError(400, `sort must be one of: ${Object.keys(PRODUCT_SORTS).join(", ")}`);
     }
-    // Verified wholesalers first, then freshest catalog. product_id ASC is the
-    // deterministic tiebreaker that keeps pagination stable across pages.
-    const orderBy = sort === "featured"
-      ? "b.is_verified DESC, p.created_at DESC, p.product_name ASC, p.product_id ASC"
-      : "p.product_name ASC, p.product_id ASC";
+    const orderBy = PRODUCT_SORTS[sort];
 
     const where = `WHERE ${conditions.join(" AND ")}`;
     const countResult = await query(
       `SELECT COUNT(*)::int AS total_items
          FROM products p
+         JOIN businesses b ON b.business_id = p.business_id
          LEFT JOIN categories c ON c.category_id = p.category_id
          ${where}`,
       params,
