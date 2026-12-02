@@ -5,7 +5,7 @@ import { apiGet } from "../../lib/api";
 import { statusClass } from "../../lib/format";
 import TrackingTimeline from "./TrackingTimeline";
 
-export default function OrderTrackingDialog({ order, onClose, onSupport }) {
+export default function OrderTrackingDialog({ order, onClose, onSupport, returnFocusRef }) {
   const { order_id: orderId, parcel_id: parcelId } = order;
   const [result, setResult] = useState(null);
   useEffect(() => {
@@ -24,6 +24,7 @@ export default function OrderTrackingDialog({ order, onClose, onSupport }) {
       open
       title={`Track order #${orderId}`}
       onClose={onClose}
+      returnFocusRef={returnFocusRef}
       size="sm"
       footer={<button type="button" className="support-link-btn" onClick={onSupport}>Need help? Contact customer service</button>}
     >

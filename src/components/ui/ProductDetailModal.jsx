@@ -143,6 +143,7 @@ export default function ProductDetailModal({
                   <Button
                     className="product-modal-add"
                     disabled={!isAvailable || (inCart && quantity === inCartQuantity)}
+                    aria-label={inCart ? undefined : `Add to cart: ${product.product_name}`}
                     onClick={() => onAddToCart(product)}
                   >
                     <ShoppingCart size={16} aria-hidden="true" />

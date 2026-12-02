@@ -120,7 +120,7 @@ function MarketplaceSearch() {
   const visibleOptions = typedQuery && (pending || loading || suggestError) ? [] : options;
   const safeIndex = activeIndex >= 0 && activeIndex < visibleOptions.length ? activeIndex : -1;
   const activeId = safeIndex >= 0 ? `${listId}-option-${safeIndex}` : undefined;
-  const showPanel = open && (typedQuery || recent.length > 0);
+  const showPanel = open && (Boolean(typedQuery) || recent.length > 0);
 
   useEffect(() => {
     if (safeIndex < 0) return undefined;

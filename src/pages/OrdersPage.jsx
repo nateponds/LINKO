@@ -1,6 +1,6 @@
 import Badge from "../components/ui/Badge";
 import ListEmptyState from "../components/ui/ListEmptyState";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import AppLayout from "../layouts/AppLayout";
@@ -117,6 +117,7 @@ export default function OrdersPage() {
   const [shipWeight, setShipWeight] = useState("");
   const [shipDimensions, setShipDimensions] = useState("");
   const [shipError, setShipError] = useState(null);
+  const overlayTriggerRef = useRef(null);
 
   // Buyer parcel-tracking modal.
   const [trackingOrder, setTrackingOrder] = useState(null);
@@ -325,7 +326,14 @@ export default function OrdersPage() {
                                         className="track-link action-button"
                                         type="button"
                                         disabled={disabled && !action.onClick}
-                                        onClick={action.onClick ?? (() => requestStatusChange(order, action))}
+                                        onClick={(event) => {
+                                          if (action.onClick) {
+                                            overlayTriggerRef.current = event.currentTarget;
+                                            action.onClick();
+                                          } else {
+                                            requestStatusChange(order, action);
+                                          }
+                                        }}
                                       >
                                         {disabled && !action.onClick ? "Updating" : action.label}
                                       </button>
@@ -363,6 +371,7 @@ export default function OrdersPage() {
           open={!!shipOrder}
           title={shipOrder ? `Ship order #${shipOrder.order_id}` : "Ship order"}
           onClose={closeShipModal}
+          returnFocusRef={overlayTriggerRef}
           size="sm"
           className="ship-order-modal"
         >
@@ -409,6 +418,7 @@ export default function OrdersPage() {
           <OrderTrackingDialog
             key={trackingOrder.order_id}
             order={trackingOrder}
+            returnFocusRef={overlayTriggerRef}
             onClose={() => setTrackingOrder(null)}
             onSupport={() => setSupportOpen(true)}
           />

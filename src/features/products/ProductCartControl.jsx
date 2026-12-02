@@ -25,7 +25,12 @@ export default function ProductCartControl({ product }) {
 
   const unavailable = isUnavailable(product);
   return (
-    <Button className="product-card__add" disabled={unavailable} onClick={() => addProduct(product, 1)}>
+    <Button
+      className="product-card__add"
+      disabled={unavailable}
+      aria-label={unavailable ? undefined : `Add to cart: ${product.product_name}`}
+      onClick={() => addProduct(product, 1)}
+    >
       <ShoppingCart size={15} aria-hidden="true" />
       {unavailable ? "Out of stock" : "Add to cart"}
     </Button>
