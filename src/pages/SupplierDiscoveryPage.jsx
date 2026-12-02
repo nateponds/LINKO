@@ -1,4 +1,5 @@
 import "./SupplierDiscoveryPage.css";
+import { useEffect, useEffectEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
 import MarketplaceSearch from "../features/search/MarketplaceSearch.jsx";
@@ -8,7 +9,7 @@ import MarketplaceProductDetails from "../features/products/MarketplaceProductDe
 import CatalogExplorer from "../features/catalog/CatalogExplorer";
 import CategoryBar from "../features/catalog/CategoryBar";
 import HomeRails from "../features/catalog/HomeRails";
-import { hasCatalogFilters } from "../features/catalog/catalogUrl.js";
+import { hasCatalogFilters, isUnmatchedCategory } from "../features/catalog/catalogUrl.js";
 import { useCatalogUrl } from "../features/catalog/useCatalogUrl";
 import { useMarketplaceCategories } from "../hooks/useMarketplaceCategories";
 
@@ -18,11 +19,25 @@ function SupplierDiscoveryPage({ defaultTab = "products" }) {
   const { hash, state: locationState } = useLocation();
   const navigate = useNavigate();
   const catalog = useCatalogUrl(defaultTab);
-  const { searchParams, state } = catalog;
-  const { categories, loaded: categoriesLoaded } = useMarketplaceCategories();
+  const { searchParams } = catalog;
+  const { categories, loaded: categoriesLoaded, failed: categoriesFailed } = useMarketplaceCategories();
+  // A ?category= that matches nothing is ignored (and dropped from the URL)
+  // so it can't leave an unfiltered catalog under a filter chip. A failed
+  // categories fetch proves nothing, so it never counts as unmatched.
+  const invalidCategory = isUnmatchedCategory(catalog.state, categories, {
+    loaded: categoriesLoaded,
+    failed: categoriesFailed,
+  });
+  const state = invalidCategory ? { ...catalog.state, category: "" } : catalog.state;
+  const effectiveCatalog = invalidCategory ? { ...catalog, state } : catalog;
   const detailId = searchParams.get("product_id");
   const categoryId = categories.find((category) => category.category_name === state.category)?.category_id;
   const showHome = defaultTab === "products" && !hasCatalogFilters(state);
+
+  const dropInvalidCategory = useEffectEvent(() => catalog.update({ category: null }, { replace: true }));
+  useEffect(() => {
+    if (invalidCategory) dropInvalidCategory();
+  }, [invalidCategory]);
 
   function openProduct(product) {
     const id = String(product.product_id);
@@ -63,7 +78,7 @@ function SupplierDiscoveryPage({ defaultTab = "products" }) {
           />
         )}
         <CatalogExplorer
-          catalog={catalog}
+          catalog={effectiveCatalog}
           categories={categories}
           categoryId={categoryId}
           categoryReady={!state.category || categoriesLoaded}

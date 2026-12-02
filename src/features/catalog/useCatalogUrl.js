@@ -13,7 +13,7 @@ export function useCatalogUrl(defaultTab) {
   return {
     searchParams,
     state,
-    update: (changes) => setSearchParams(updateCatalogParams(searchParams, changes, { defaultTab })),
+    update: (changes, options) => setSearchParams(updateCatalogParams(searchParams, changes, { defaultTab }), options),
     clearAll: () => setSearchParams(clearCatalogFilters(searchParams)),
     setList: (list, changes, options) => setSearchParams(updateListUrlState(searchParams, changes, list), options),
   };

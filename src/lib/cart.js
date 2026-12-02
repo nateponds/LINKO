@@ -47,21 +47,23 @@ export function addCartLine(cart, product, quantity = 1) {
   };
 }
 
-export function setCartLineQuantity(cart, productId, quantity) {
+// `freshProduct` (optional) is a newer copy of the product, e.g. from
+// /api/products. It replaces the stored snapshot and sets the stock ceiling.
+export function setCartLineQuantity(cart, productId, quantity, freshProduct) {
   const key = String(productId);
   const line = cart?.[key];
   if (!line) return cart ?? {};
 
-  const max = stockLimit(line.product);
-  if (isUnavailable(line.product)) {
+  const product = freshProduct ? { ...freshProduct } : line.product;
+  if (isUnavailable(product)) {
     return removeCartLine(cart, key);
   }
 
   return {
     ...cart,
     [key]: {
-      ...line,
-      quantity: clampQuantity(quantity, max),
+      product,
+      quantity: clampQuantity(quantity, stockLimit(product)),
     },
   };
 }

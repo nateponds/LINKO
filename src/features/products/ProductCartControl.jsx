@@ -15,8 +15,8 @@ export default function ProductCartControl({ product }) {
     return (
       <QuantityStepper
         value={line.quantity}
-        max={stockLimit(line.product)}
-        onChange={(quantity) => updateQuantity(id, quantity)}
+        max={stockLimit(product)}
+        onChange={(quantity) => updateQuantity(id, quantity, product)}
         onRemove={() => removeProduct(id)}
         itemLabel={product.product_name}
       />

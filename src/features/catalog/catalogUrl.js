@@ -60,14 +60,21 @@ export function readCatalogState(search, { defaultTab = "products" } = {}) {
   };
 }
 
+// Availability and price only exist on the Products tab. The URL keeps them
+// while Wholesalers is open so returning to Products restores them, but they
+// must not count as active there.
+function productOnlyFilters(state) {
+  const onProducts = state.tab === "products";
+  return {
+    stockStatus: onProducts ? state.stockStatus : "",
+    hasPrice: onProducts && Boolean(state.minPrice || state.maxPrice),
+  };
+}
+
 // Filters that narrow results (the sort order and tab do not count).
 export function activeFilterCount(state) {
-  return [
-    state.category,
-    state.stockStatus,
-    state.minPrice || state.maxPrice,
-    state.verifiedOnly,
-  ].filter(Boolean).length;
+  const { stockStatus, hasPrice } = productOnlyFilters(state);
+  return [state.category, stockStatus, hasPrice, state.verifiedOnly].filter(Boolean).length;
 }
 
 export function hasCatalogFilters(state) {
@@ -85,15 +92,24 @@ export function catalogChips(state) {
   const chips = [];
   if (state.q) chips.push({ key: "q", label: `“${state.q}”`, clear: { q: null } });
   if (state.category) chips.push({ key: "category", label: state.category, clear: { category: null } });
-  if (state.stockStatus) {
-    const option = STOCK_FILTERS.find((item) => item.value === state.stockStatus);
+  const { stockStatus, hasPrice } = productOnlyFilters(state);
+  if (stockStatus) {
+    const option = STOCK_FILTERS.find((item) => item.value === stockStatus);
     chips.push({ key: "stock_status", label: option.label, clear: { stock_status: null } });
   }
-  if (state.minPrice || state.maxPrice) {
+  if (hasPrice) {
     chips.push({ key: "price", label: priceLabel(state), clear: { min_price: null, max_price: null } });
   }
   if (state.verifiedOnly) chips.push({ key: "verified_only", label: "Verified only", clear: { verified_only: null } });
   return chips;
+}
+
+// True when ?category= names nothing in a category list that loaded fine. A
+// failed or pending fetch never counts, so a transient error can't wipe a
+// valid category from the URL.
+export function isUnmatchedCategory(state, categories, { loaded, failed = false }) {
+  if (!state.category || !loaded || failed) return false;
+  return !categories.some((category) => category.category_name === state.category);
 }
 
 // Applies changes ({ key: value | null }) and sends both result lists back to

@@ -70,6 +70,32 @@ test("setCartLineQuantity cannot exceed available stock", () => {
   assert.equal(next[9].quantity, 4);
 });
 
+test("setCartLineQuantity with a fresh product raises the ceiling and refreshes the snapshot", () => {
+  const { cart } = addCartLine({}, { ...rice, stock_quantity: 4 }, 4);
+  const restocked = { ...rice, stock_quantity: 12, unit_price: "50.00" };
+  const next = setCartLineQuantity(cart, 9, 10, restocked);
+  assert.equal(next[9].quantity, 10);
+  assert.equal(next[9].product.stock_quantity, 12);
+  assert.equal(next[9].product.unit_price, "50.00");
+  assert.notEqual(next[9].product, restocked);
+
+  // Without a fresh product the stale snapshot still limits the line.
+  assert.equal(setCartLineQuantity(cart, 9, 10)[9].quantity, 4);
+});
+
+test("setCartLineQuantity with a fresh product clamps to a lowered stock", () => {
+  const { cart } = addCartLine({}, rice, 15);
+  const next = setCartLineQuantity(cart, 9, 15, { ...rice, stock_quantity: 6, stock_status: "low_stock" });
+  assert.equal(next[9].quantity, 6);
+  assert.equal(next[9].product.stock_quantity, 6);
+});
+
+test("setCartLineQuantity removes the line when the fresh product is out of stock", () => {
+  const { cart } = addCartLine({}, rice, 3);
+  assert.deepEqual(setCartLineQuantity(cart, 9, 2, { ...rice, stock_quantity: 0 }), {});
+  assert.deepEqual(setCartLineQuantity(cart, 9, 2, { ...rice, stock_status: "out_of_stock" }), {});
+});
+
 test("cart storage is scoped to the logged-in user and cleared on logout", () => {
   const storage = memoryStorage();
   const { cart } = addCartLine({}, rice, 2);

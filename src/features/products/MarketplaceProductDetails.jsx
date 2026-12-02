@@ -65,7 +65,7 @@ export default function MarketplaceProductDetails({ productId, onClose, showSupp
   }
 
   function saveToCart(product) {
-    if (inCartQuantity > 0) updateQuantity(product.product_id, quantity);
+    if (inCartQuantity > 0) updateQuantity(product.product_id, quantity, product);
     else addProduct(product, quantity);
     setQuantityDraft(null);
   }

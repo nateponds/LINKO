@@ -5,6 +5,7 @@ import {
   catalogChips,
   clearCatalogFilters,
   hasCatalogFilters,
+  isUnmatchedCategory,
   productQuery,
   readCatalogState,
   supplierQuery,
@@ -51,6 +52,37 @@ test("filter counts and chips cover every narrowing filter", () => {
   assert.deepEqual(catalogChips(state).find((chip) => chip.key === "price").clear, { min_price: null, max_price: null });
   assert.equal(hasCatalogFilters(readCatalogState("?q=rice")), true);
   assert.equal(activeFilterCount(readCatalogState("?q=rice")), 0);
+});
+
+test("product-only filters do not count or show chips on the Wholesalers tab", () => {
+  const search = "q=rice&category=Grains&stock_status=in_stock&min_price=10&max_price=90&verified_only=true";
+  const wholesalers = readCatalogState(`?${search}&tab=wholesalers`);
+  assert.equal(activeFilterCount(wholesalers), 2);
+  assert.equal(hasCatalogFilters(wholesalers), true);
+  assert.deepEqual(catalogChips(wholesalers).map((chip) => chip.key), ["q", "category", "verified_only"]);
+
+  const onlyHidden = readCatalogState("?stock_status=in_stock&min_price=10&tab=wholesalers");
+  assert.equal(activeFilterCount(onlyHidden), 0);
+  assert.equal(hasCatalogFilters(onlyHidden), false);
+  assert.deepEqual(catalogChips(onlyHidden), []);
+
+  // The params survive a tab switch, so Products shows them again.
+  const switched = updateCatalogParams(`?${search}&tab=wholesalers`, { tab: "products" });
+  assert.equal(switched.get("stock_status"), "in_stock");
+  assert.equal(switched.get("min_price"), "10");
+  const products = readCatalogState(switched);
+  assert.equal(activeFilterCount(products), 4);
+  assert.deepEqual(catalogChips(products).map((chip) => chip.key), ["q", "category", "stock_status", "price", "verified_only"]);
+});
+
+test("an unmatched category is flagged only after categories loaded successfully", () => {
+  const categories = [{ category_id: 1, category_name: "Grains" }];
+  const unknown = readCatalogState("?category=Foo");
+  assert.equal(isUnmatchedCategory(unknown, categories, { loaded: true }), true);
+  assert.equal(isUnmatchedCategory(readCatalogState("?category=Grains"), categories, { loaded: true }), false);
+  assert.equal(isUnmatchedCategory(readCatalogState(""), categories, { loaded: true }), false);
+  assert.equal(isUnmatchedCategory(unknown, categories, { loaded: false }), false);
+  assert.equal(isUnmatchedCategory(unknown, [], { loaded: true, failed: true }), false);
 });
 
 test("filter updates reset both result pages but tab switches do not", () => {

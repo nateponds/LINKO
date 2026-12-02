@@ -74,8 +74,8 @@ export function CartProvider({ children }) {
     return result;
   }, [replaceCart, userId]);
 
-  const updateQuantity = useCallback((productId, quantity) => {
-    replaceCart(setCartLineQuantity(cartRef.current, productId, quantity));
+  const updateQuantity = useCallback((productId, quantity, product) => {
+    replaceCart(setCartLineQuantity(cartRef.current, productId, quantity, product));
   }, [replaceCart]);
 
   const removeProduct = useCallback((productId) => {

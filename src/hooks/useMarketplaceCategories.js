@@ -20,16 +20,16 @@ function loadCategories() {
 }
 
 export function useMarketplaceCategories() {
-  const [state, setState] = useState({ categories: [], loaded: false });
+  const [state, setState] = useState({ categories: [], loaded: false, failed: false });
 
   useEffect(() => {
     let active = true;
     loadCategories()
       .then((categories) => {
-        if (active) setState({ categories, loaded: true });
+        if (active) setState({ categories, loaded: true, failed: false });
       })
       .catch(() => {
-        if (active) setState({ categories: [], loaded: true });
+        if (active) setState({ categories: [], loaded: true, failed: true });
       });
     return () => {
       active = false;
